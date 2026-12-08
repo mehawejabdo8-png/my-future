@@ -383,4 +383,637 @@ function balances(currency) {
   let emergency = 0;
   let spending = (data.starting[currency]?.total || 0) - saved;
 
+  let emergency = data.starting[currency]?.emergency || 0;
+
+  for (const t of data.transactions) {
+    if (t.currency !== currency) continue;
+
+    if (t.type === "income") {
+      saved += Number(t.allocations?.savings || 0);
+      emergency += Number(t.allocations?.emergency || 0);
+      spending += Number(t.allocations?.spending || 0);
+    } else if (t.type === "expense") {
+      spending -= Number(t.amount || 0);
+    } else if (t.type === "withdrawal") {
+      saved -= Number(t.amount || 0);
+      spending += Number(t.amount || 0);
+    }
+  }
+
+  return { saved, emergency, spending };
+}
+
+function allMoney(type, currency) {
+  return data.transactions
+    .filter(t => t.type === type && (!currency || t.currency === currency))
+    .reduce((sum, t) => sum + Number(t.amount || 0), 0);
+}
+
+function totalInDisplay(amount, currency) {
+  return convert(amount, currency, displayCurrency);
+}
+
+function formatDate(date) {
+  if (!date) return "";
+  return new Date(date + "T12:00:00").toLocaleDateString();
+}
+
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[char]);
+}
+
+function transactionHTML(t) {
+  const symbol = t.type === "income" ? "↗" :
+    t.type === "expense" ? "↘" : "⇄";
+
+  const sign = t.type === "income" ? "+" :
+    t.type === "expense" ? "-" : "↔";
+
+  const label = t.category || t.type;
+  const amount = money(t.amount, t.currency);
+
+  return `
+    <div class="transaction-item">
+      <div class="transaction-icon">${symbol}</div>
+      <div class="transaction-details">
+        <strong>${escapeHTML(label)}</strong>
+        <small>${escapeHTML(formatDate(t.date))}${t.note ? " · " + escapeHTML(t.note) : ""}</small>
+      </div>
+      <strong class="transaction-amount">${sign} ${amount}</strong>
+      <button type="button" class="delete-transaction" data-delete="${escapeHTML(t.id)}" aria-label="Delete transaction">×</button>
+    </div>`;
+}
+
+function renderTransactions() {
+  const search = ($("transactionSearch")?.value || "").toLowerCase();
+  const type = $("transactionTypeFilter")?.value || "all";
+  const currency = $("transactionCurrencyFilter")?.value || "all";
+
+  const filtered = [...data.transactions]
+    .filter(t => type === "all" || t.type === type)
+    .filter(t => currency === "all" || t.currency === currency)
+    .filter(t => `${t.category} ${t.note} ${t.amount}`.toLowerCase().includes(search))
+    .sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+
+  $("allTransactions").innerHTML = filtered.length
+    ? filtered.map(transactionHTML).join("")
+    : '<p class="empty-state">No transactions found yet.</p>';
+
+  const recent = [...data.transactions]
+    .sort((a, b) => (b.date || "").localeCompare(a.date || ""))
+    .slice(0, 5);
+
+  $("recentTransactions").innerHTML = recent.length
+    ? recent.map(transactionHTML).join("")
+    : '<p class="empty-state">Your recent activity will appear here.</p>';
+
+  $("savingsTransactions").innerHTML = data.transactions
+    .filter(t => t.type === "income" || t.type === "withdrawal")
+    .sort((a, b) => (b.date || "").localeCompare(a.date || ""))
+    .slice(0, 10)
+    .map(transactionHTML).join("") ||
+    '<p class="empty-state">Your savings activity will appear here.</p>';
+
+  $("salaryHistory").innerHTML = data.transactions
+    .filter(t => t.type === "income" && t.category === "Summer job")
+    .sort((a, b) => (b.date || "").localeCompare(a.date || ""))
+    .map(transactionHTML).join("") ||
+    '<p class="empty-state">No salary payments recorded yet.</p>';
+}
+
+function renderDashboard() {
+  const b = balances(displayCurrency);
+  const income = allMoney("income", displayCurrency);
+  const expenses = allMoney("expense", displayCurrency);
+
+  $("totalSavings").textContent = money(b.saved + b.emergency, displayCurrency);
+  $("availableSpending").textContent = money(b.spending, displayCurrency);
+  $("totalIncome").textContent = money(income, displayCurrency);
+  $("totalExpenses").textContent = money(expenses, displayCurrency);
+  $("savingsPageBalance").textContent = money(b.saved, displayCurrency);
+  $("emergencyBalance").textContent = money(b.emergency, displayCurrency);
+
+  $("savingsPercentLabel").textContent = data.allocation.savings + "%";
+  $("spendingPercentLabel").textContent = data.allocation.spending + "%";
+  $("emergencyPercentLabel").textContent = data.allocation.emergency + "%";
+
+  $("savingsAllocationBar").style.width = data.allocation.savings + "%";
+  $("spendingAllocationBar").style.width = data.allocation.spending + "%";
+  $("emergencyAllocationBar").style.width = data.allocation.emergency + "%";
+
+  $("dashboardCurrency").value = displayCurrency;
+  $("welcomeMessage").textContent = data.profile.name
+    ? `Welcome back, ${data.profile.name}. Keep building your future.`
+    : "Welcome to your personal money space.";
+
+  renderTransactions();
+  renderGoals();
+  renderJob();
+}
+
+function showPage(name) {
+  document.querySelectorAll(".page").forEach(page => {
+    page.classList.toggle("active", page.id === "page-" + name);
+  });
+
+  document.querySelectorAll(".nav-link[data-page]").forEach(button => {
+    button.classList.toggle("active", button.dataset.page === name);
+  });
+
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+document.addEventListener("click", event => {
+  const nav = event.target.closest("[data-page]");
+  if (nav) {
+    event.preventDefault();
+    showPage(nav.dataset.page);
+  }
+
+  const deleteButton = event.target.closest("[data-delete]");
+  if (deleteButton) {
+    const id = deleteButton.dataset.delete;
+    if (confirm("Delete this transaction?")) {
+      data.transactions = data.transactions.filter(t => String(t.id) !== String(id));
+      save();
+      renderDashboard();
+      toast("Transaction deleted.");
+    }
+  }
+});
+
+function openTransaction(type = "income", category = "") {
+  $("entryType").value = type;
+  $("entryDate").value = today();
+  $("entryAmount").value = "";
+  $("entryNote").value = "";
+
+  if (category) {
+    const option = [...$("entryCategory").options].find(o => o.value === category);
+    if (option) $("entryCategory").value = category;
+  }
+
+  $("entryCurrency").value = displayCurrency;
+  $("transactionDialog").showModal();
+}
+
+$("quickAddButton").addEventListener("click", () => openTransaction());
+$("transactionAddButton").addEventListener("click", () => openTransaction());
+$("recordSalaryButton").addEventListener("click", () => openTransaction("income", "Summer job"));
+
+$("cancelTransaction").addEventListener("click", () => {
+  $("transactionDialog").close();
+});
+
+$("transactionForm").addEventListener("submit", event => {
+  event.preventDefault();
+
+  const type = $("entryType").value;
+  const amount = Number($("entryAmount").value);
+  const currency = $("entryCurrency").value;
+
+  if (!Number.isFinite(amount) || amount <= 0) {
+    toast("Enter a valid amount.");
+    return;
+  }
+
+  const transaction = {
+    id: Date.now().toString(),
+    type,
+    amount,
+    currency,
+    category: $("entryCategory").value,
+    date: $("entryDate").value || today(),
+    note: $("entryNote").value.trim(),
+    rate: Number(data.rate) || 90000
+  };
+
+  if (type === "income") {
+    transaction.allocationPercentages = { ...data.allocation };
+    transaction.allocations = {
+      savings: amount * data.allocation.savings / 100,
+      spending: amount * data.allocation.spending / 100,
+      emergency: amount * data.allocation.emergency / 100
+    };
+  }
+
+  data.transactions.push(transaction);
+  save();
+  $("transactionDialog").close();
+  $("transactionForm").reset();
+  renderDashboard();
+  toast("Transaction saved!");
+});
+
+$("dashboardCurrency").addEventListener("change", event => {
+  displayCurrency = event.target.value;
+  renderDashboard();
+});
+
+$("transactionSearch").addEventListener("input", renderTransactions);
+$("transactionTypeFilter").addEventListener("change", renderTransactions);
+$("transactionCurrencyFilter").addEventListener("change", renderTransactions);
+
+$("withdrawalForm").addEventListener("submit", event => {
+  event.preventDefault();
+
+  const amount = Number($("withdrawalAmount").value);
+  const currency = $("withdrawalCurrency").value;
+  const current = balances(currency);
+
+  if (!Number.isFinite(amount) || amount <= 0) {
+    toast("Enter a valid amount.");
+    return;
+  }
+
+  if (amount > current.saved) {
+    toast("You don't have enough savings for this withdrawal.");
+    return;
+  }
+
+  data.transactions.push({
+    id: Date.now().toString(),
+    type: "withdrawal",
+    amount,
+    currency,
+    category: "Savings withdrawal",
+    date: today(),
+    note: $("withdrawalNote").value.trim()
+  });
+
+  save();
+  $("withdrawalForm").reset();
+  renderDashboard();
+  toast("Withdrawal recorded.");
+});
+
+function renderGoals() {
+  const container = $("goalsList");
+
+  if (!data.goals.length) {
+    container.innerHTML = '<p class="empty-state">No goals yet. Create your first savings goal!</p>';
+    return;
+  }
+
+  container.innerHTML = data.goals.map(goal => {
+    const progress = Math.min(100, Math.max(0,
+      goal.target > 0 ? (Number(goal.saved || 0) / goal.target) * 100 : 0
+    ));
+
+    return `
+      <article class="goal-card">
+        <h3>${escapeHTML(goal.name)}</h3>
+        <p>${money(goal.saved || 0, goal.currency)} saved of ${money(goal.target, goal.currency)}</p>
+        <div class="progress-track"><div class="progress-fill savings-fill" style="width:${progress}%"></div></div>
+        <small>${Math.round(progress)}% complete${goal.date ? " · Target: " + escapeHTML(goal.date) : ""}</small>
+        <button type="button" class="delete-goal" data-goal-delete="${escapeHTML(goal.id)}">Delete goal</button>
+      </article>`;
+  }).join("");
+}
+
+$("addGoalButton").addEventListener("click", () => {
+  $("goalFormPanel").hidden = false;
+  $("goalName").focus();
+});
+
+$("cancelGoalButton").addEventListener("click", () => {
+  $("goalFormPanel").hidden = true;
+  $("goalForm").reset();
+});
+
+$("goalForm").addEventListener("submit", event => {
+  event.preventDefault();
+
+  const target = Number($("goalTarget").value);
+  if (!Number.isFinite(target) || target <= 0) {
+    toast("Enter a valid goal amount.");
+    return;
+  }
+
+  data.goals.push({
+    id: Date.now().toString(),
+    name: $("goalName").value.trim(),
+    target,
+    currency: $("goalCurrency").value,
+    date: $("goalDate").value,
+    saved: 0
+  });
+
+  save();
+  $("goalForm").reset();
+  $("goalFormPanel").hidden = true;
+  renderGoals();
+  toast("Goal created!");
+});
+
+document.addEventListener("click", event => {
+  const button = event.target.closest("[data-goal-delete]");
+  if (!button) return;
+
+  if (confirm("Delete this goal?")) {
+    data.goals = data.goals.filter(g => String(g.id) !== button.dataset.goalDelete);
+    save();
+    renderGoals();
+    toast("Goal deleted.");
+  }
+});
+
+$("jobForm").addEventListener("submit", event => {
+  event.preventDefault();
+
+  data.job = {
+    name: $("jobName").value.trim(),
+    currency: $("jobCurrency").value,
+    pay: Number($("jobPay").value) || 0,
+    frequency: $("jobFrequency").value,
+    hours: Number($("jobHours").value) || 0,
+    days: Number($("jobDays").value) || 0
+  };
+
+  save();
+  renderJob();
+  toast("Job settings saved.");
+});
+
+function renderJob() {
+  const job = data.job;
+
+  $("jobName").value = job.name || "";
+  $("jobCurrency").value = job.currency || "USD";
+  $("jobPay").value = job.pay || "";
+  $("jobFrequency").value = job.frequency || "weekly";
+  $("jobHours").value = job.hours || "";
+  $("jobDays").value = job.days || "";
+
+  let weekly = Number(job.pay) || 0;
+  if (job.frequency === "daily") weekly *= Number(job.days || 0);
+  if (job.frequency === "monthly") weekly *= 12 / 52;
+
+  $("jobEstimated").textContent = money(weekly, job.currency);
+  const actual = data.transactions
+    .filter(t => t.type === "income" && t.category === "Summer job" && t.currency === job.currency)
+    .reduce((sum, t) => sum + Number(t.amount || 0), 0);
+
+  $("jobActual").textContent = money(actual, job.currency);
+}
+
+$("profileForm").addEventListener("submit", event => {
+  event.preventDefault();
+  data.profile.name = $("displayName").value.trim();
+  save();
+  renderDashboard();
+  toast("Profile saved.");
+});
+
+$("saveAllocation").addEventListener("click", () => {
+  const savings = Number($("savingsPercent").value);
+  const spending = Number($("spendingPercent").value);
+  const emergency = Number($("emergencyPercent").value);
+
+  if ([savings, spending, emergency].some(n => !Number.isFinite(n) || n < 0 || n > 100) ||
+      savings + spending + emergency !== 100) {
+    toast("The three percentages must add up to 100%.");
+    return;
+  }
+
+  data.allocation = { savings, spending, emergency };
+  save();
+  renderDashboard();
+  toast("Your future income plan has been updated.");
+});
+
+function updateAllocationTotal() {
+  const total = Number($("savingsPercent").value) +
+    Number($("spendingPercent").value) +
+    Number($("emergencyPercent").value);
+
+  $("allocationTotal").textContent = "Total: " + total + "%";
+}
+
+["savingsPercent", "spendingPercent", "emergencyPercent"].forEach(id => {
+  $(id).addEventListener("input", updateAllocationTotal);
+});
+
+$("saveCurrency").addEventListener("click", () => {
+  const rate = Number($("exchangeRate").value);
+
+  if (!Number.isFinite(rate) || rate <= 0) {
+    toast("Enter a valid exchange rate.");
+    return;
+  }
+
+  data.rate = rate;
+  data.currency = $("preferredCurrency").value;
+  displayCurrency = data.currency;
+  save();
+  renderDashboard();
+  toast("Currency settings saved.");
+});
+
+$("startingForm").addEventListener("submit", event => {
+  event.preventDefault();
+
+  const currency = $("startingCurrency").value;
+  const total = Number($("startingTotal").value);
+  const saved = Number($("startingSaved").value);
+
+  if (total < 0 || saved < 0 || saved > total) {
+    toast("Saved money cannot be greater than your total money.");
+    return;
+  }
+
+  data.starting[currency] = {
+    total,
+    saved,
+    emergency: 0
+  };
+
+  save();
+  renderDashboard();
+  toast("Starting balances saved.");
+});
+
+function applyAppearance() {
+  document.documentElement.dataset.theme =
+    data.mode === "light" ? "light" : data.theme;
+
+  document.body.dataset.theme = data.mode === "light" ? "light" : data.theme;
+  document.documentElement.style.colorScheme = data.mode;
+
+  if (data.accent) {
+    document.documentElement.style.setProperty("--accent", data.accent);
+    document.documentElement.style.setProperty("--primary", data.accent);
+  }
+
+  $("themeMode").value = data.mode;
+  $("themeChoice").value = data.theme;
+  $("customAccent").value = data.accent || "#10b981";
+}
+
+$("saveAppearance").addEventListener("click", () => {
+  data.mode = $("themeMode").value;
+  data.theme = $("themeChoice").value;
+  data.accent = $("customAccent").value;
+  save();
+  applyAppearance();
+  toast("Appearance saved.");
+});
+
+$("themeToggle").addEventListener("click", () => {
+  data.mode = data.mode === "dark" ? "light" : "dark";
+  save();
+  applyAppearance();
+});
+
+$("exportData").addEventListener("click", () => {
+  const blob = new Blob([JSON.stringify(data, null, 2)], {
+    type: "application/json"
+  });
+
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "my-future-backup.json";
+  link.click();
+  URL.revokeObjectURL(url);
+  toast("Backup downloaded.");
+});
+
+$("importButton").addEventListener("click", () => $("importFile").click());
+
+$("importFile").addEventListener("change", async event => {
+  const file = event.target.files[0];
+  if (!file) return;
+
+  try {
+    const imported = JSON.parse(await file.text());
+
+    if (!imported || !Array.isArray(imported.transactions) ||
+        !Array.isArray(imported.goals)) {
+      throw new Error("Invalid backup");
+    }
+
+    if (!confirm("Restore this backup? It will replace the current app data.")) return;
+
+    data = Object.assign(fresh(), imported);
+    data.allocation = Object.assign(fresh().allocation, imported.allocation || {});
+    data.profile = Object.assign(fresh().profile, imported.profile || {});
+    data.starting = Object.assign(fresh().starting, imported.starting || {});
+    data.job = Object.assign(fresh().job, imported.job || {});
+
+    data.starting.USD = Object.assign({total:0,saved:0,emergency:0}, data.starting.USD || {});
+    data.starting.LBP = Object.assign({total:0,saved:0,emergency:0}, data.starting.LBP || {});
+
+    displayCurrency = data.currency || "USD";
+    save();
+    applyAppearance();
+    fillSettings();
+    renderDashboard();
+    toast("Backup restored.");
+  } catch (error) {
+    toast("That backup file could not be read.");
+  }
+
+  event.target.value = "";
+});
+
+function fillSettings() {
+  $("displayName").value = data.profile.name || "";
+  $("savingsPercent").value = data.allocation.savings;
+  $("spendingPercent").value = data.allocation.spending;
+  $("emergencyPercent").value = data.allocation.emergency;
+  $("preferredCurrency").value = data.currency || "USD";
+  $("exchangeRate").value = data.rate || 90000;
+  $("startingCurrency").value = "USD";
+  updateAllocationTotal();
+  applyAppearance();
+}
+
+function assistantReply(question) {
+  const q = question.toLowerCase();
+  const usd = balances("USD");
+  const lbp = balances("LBP");
+
+  if (q.includes("saved") || q.includes("savings")) {
+    return `Your recorded savings are ${money(usd.saved + usd.emergency, "USD")} and ${money(lbp.saved + lbp.emergency, "LBP")}, including your emergency funds.`;
+  }
+
+  if (q.includes("spending") || q.includes("expense") || q.includes("money going")) {
+    const expensesUSD = allMoney("expense", "USD");
+    const expensesLBP = allMoney("expense", "LBP");
+    return `Your recorded expenses are ${money(expensesUSD, "USD")} and ${money(expensesLBP, "LBP")}. Check Transactions to see each expense.`;
+  }
+
+  if (q.includes("income") || q.includes("earned")) {
+    return `Your recorded income is ${money(allMoney("income", "USD"), "USD")} and ${money(allMoney("income", "LBP"), "LBP")}.`;
+  }
+
+  if (q.includes("plan") || q.includes("budget")) {
+    return `Your current income plan is ${data.allocation.savings}% savings, ${data.allocation.spending}% spending and ${data.allocation.emergency}% emergency fund. You can change it in Settings.`;
+  }
+
+  if (q.includes("hello") || q.includes("hi")) {
+    return "Hello! You can ask me about your savings, income, expenses or budget.";
+  }
+
+  return "I can help with your recorded savings, income, expenses and budget. Try asking: How much have I saved?";
+}
+
+function addAssistantMessage(question, answer) {
+  const messages = $("assistantMessages");
+
+  const userMessage = document.createElement("div");
+  userMessage.className = "message user-message";
+  userMessage.textContent = question;
+
+  const assistantMessage = document.createElement("div");
+  assistantMessage.className = "message assistant-message";
+  assistantMessage.textContent = answer;
+
+  messages.append(userMessage, assistantMessage);
+  messages.scrollTop = messages.scrollHeight;
+}
+
+$("assistantForm").addEventListener("submit", event => {
+  event.preventDefault();
+  const question = $("assistantInput").value.trim();
+  if (!question) return;
+
+  addAssistantMessage(question, assistantReply(question));
+  $("assistantInput").value = "";
+});
+
+document.querySelectorAll("[data-question]").forEach(button => {
+  button.addEventListener("click", () => {
+    const question = button.dataset.question;
+    addAssistantMessage(question, assistantReply(question));
+  });
+});
+
+function initialize() {
+  data.starting.USD = Object.assign({total:0,saved:0,emergency:0}, data.starting.USD || {});
+  data.starting.LBP = Object.assign({total:0,saved:0,emergency:0}, data.starting.LBP || {});
+
+  fillSettings();
+  renderDashboard();
+
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  }
+}
+
+initialize();
+
+})();
+</script>
+</body>
+</html>
+
+
   
