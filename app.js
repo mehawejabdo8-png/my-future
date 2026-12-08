@@ -1,10 +1,13 @@
+ 
 /* =========================================================
    MY FUTURE — Personal Money Manager
-   Version 1.0
-   Local-first budgeting app. No bank connections or API keys.
+   Complete app.js — Version 2.0
+   Local-first budgeting. No bank connections or API keys.
 ========================================================= */
 
 "use strict";
+
+/* ==================== CONFIGURATION ==================== */
 
 const STORAGE_KEY = "myFutureDataV1";
 
@@ -14,22 +17,28 @@ const DEFAULT_DATA = {
     currency: "USD",
     exchangeRate: 89500,
     theme: "midnight",
-    mode: "dark",
-    background: "",
-    accent: ""
+    mode: "dark"
   },
   allocation: {
     savings: 70,
     spending: 20,
     emergency: 10
   },
-  openingBalances: {},
-  openingSavings: {},
+  openingBalances: {
+    USD: 0,
+    LBP: 0
+  },
+  openingSavings: {
+    USD: 0,
+    LBP: 0
+  },
   transactions: [],
   goals: [],
   job: {
+    name: "",
     pay: 0,
     frequency: "weekly",
+    currency: "USD",
     hours: 0,
     days: 5
   }
@@ -38,38 +47,55 @@ const DEFAULT_DATA = {
 let data = loadData();
 let editingId = null;
 
-/* -------------------- STORAGE -------------------- */
+/* ==================== STORAGE ==================== */
+
+function clone(value) {
+  return JSON.parse(JSON.stringify(value));
+}
 
 function loadData() {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
-    if (!saved) return structuredClone(DEFAULT_DATA);
+
+    if (!saved) return clone(DEFAULT_DATA);
 
     const parsed = JSON.parse(saved);
 
     return {
-      ...structuredClone(DEFAULT_DATA),
+      ...clone(DEFAULT_DATA),
       ...parsed,
-      profile: { ...DEFAULT_DATA.profile, ...parsed.profile },
+      profile: {
+        ...DEFAULT_DATA.profile,
+        ...(parsed.profile || {})
+      },
       preferences: {
         ...DEFAULT_DATA.preferences,
-        ...parsed.preferences
+        ...(parsed.preferences || {})
       },
       allocation: {
         ...DEFAULT_DATA.allocation,
-        ...parsed.allocation
+        ...(parsed.allocation || {})
       },
-      openingBalances: parsed.openingBalances || {},
-      openingSavings: parsed.openingSavings || {},
+      openingBalances: {
+        ...DEFAULT_DATA.openingBalances,
+        ...(parsed.openingBalances || {})
+      },
+      openingSavings: {
+        ...DEFAULT_DATA.openingSavings,
+        ...(parsed.openingSavings || {})
+      },
       transactions: Array.isArray(parsed.transactions)
         ? parsed.transactions
         : [],
       goals: Array.isArray(parsed.goals) ? parsed.goals : [],
-      job: { ...DEFAULT_DATA.job, ...parsed.job }
+      job: {
+        ...DEFAULT_DATA.job,
+        ...(parsed.job || {})
+      }
     };
   } catch (error) {
-    console.error("Could not load saved data:", error);
-    return structuredClone(DEFAULT_DATA);
+    console.error("Could not load MY FUTURE data:", error);
+    return clone(DEFAULT_DATA);
   }
 }
 
@@ -77,62 +103,45 @@ function saveData() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
   } catch (error) {
-    showToast("Unable to save. Check your device storage.");
+    showToast("Could not save. Check your device storage.");
     console.error(error);
   }
 }
 
-/* -------------------- HELPERS -------------------- */
+/* ==================== HELPERS ==================== */
 
 const $ = (id) => document.getElementById(id);
-
-function valueOf(form, names, fallback = "") {
-  if (!form) return fallback;
-
-  for (const name of names) {
-    const element =
-      form.elements.namedItem(name) ||
-      form.querySelector(`#${CSS.escape(name)}`);
-
-    if (element && element.value !== undefined) {
-      return element.value;
-    }
-  }
-
-  return fallback;
-}
-
-function setText(id, value) {
-  const element = $(id);
-  if (element) element.textContent = value;
-}
-
-function money(amount, currency = data.preferences.currency) {
-  const number = Number(amount) || 0;
-
-  try {
-    return new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency,
-      maximumFractionDigits: currency === "LBP" ? 0 : 2
-    }).format(number);
-  } catch {
-    return `${number.toFixed(2)} ${currency}`;
-  }
-}
 
 function numberValue(value) {
   const result = Number(value);
   return Number.isFinite(result) ? result : 0;
 }
 
-function today() {
-  return new Date().toISOString().slice(0, 10);
-}
-
 function makeId() {
   return Date.now().toString(36) +
     Math.random().toString(36).slice(2, 8);
+}
+
+function today() {
+  const date = new Date();
+  const offset = date.getTimezoneOffset();
+  return new Date(date.getTime() - offset * 60000)
+    .toISOString()
+    .slice(0, 10);
+}
+
+function money(amount, currency = data.preferences.currency) {
+  const value = numberValue(amount);
+
+  try {
+    return new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency,
+      maximumFractionDigits: currency === "LBP" ? 0 : 2
+    }).format(value);
+  } catch {
+    return `${value.toFixed(2)} ${currency}`;
+  }
 }
 
 function escapeHTML(value) {
@@ -148,17 +157,45 @@ function escapeHTML(value) {
 function showToast(message) {
   const toast = $("toast");
 
-  if (toast) {
-    toast.textContent = message;
-    toast.classList.add("show");
-
-    clearTimeout(showToast.timeout);
-    showToast.timeout = setTimeout(() => {
-      toast.classList.remove("show");
-    }, 2800);
-  } else {
+  if (!toast) {
     console.info(message);
+    return;
   }
+
+  toast.textContent = message;
+  toast.classList.add("show");
+
+  clearTimeout(showToast.timeout);
+
+  showToast.timeout = setTimeout(() => {
+    toast.classList.remove("show");
+  }, 2800);
+}
+
+function getField(form, names, fallback = "") {
+  if (!form) return fallback;
+
+  for (const name of names) {
+    const field =
+      form.elements.namedItem(name) ||
+      form.querySelector(`#${name}`);
+
+    if (field && field.value !== undefined) {
+      return field.value;
+    }
+  }
+
+  return fallback;
+}
+
+function setText(id, value) {
+  const element = $(id);
+  if (element) element.textContent = value;
+}
+
+function setValue(id, value) {
+  const element = $(id);
+  if (element) element.value = value;
 }
 
 function currentRate() {
@@ -169,58 +206,73 @@ function currentRate() {
 }
 
 function convertAmount(amount, from, to, rate = currentRate()) {
-  if (from === to) return numberValue(amount);
+  const value = numberValue(amount);
+
+  if (from === to) return value;
 
   if (from === "USD" && to === "LBP") {
-    return numberValue(amount) * rate;
+    return value * rate;
   }
 
   if (from === "LBP" && to === "USD") {
-    return numberValue(amount) / rate;
+    return value / rate;
   }
 
-  return numberValue(amount);
+  return value;
 }
 
-function displayAmount(amount, currency) {
-  return money(amount, currency);
+function preferredAmount(amount, currency, rate) {
+  return convertAmount(
+    amount,
+    currency || "USD",
+    data.preferences.currency,
+    rate || currentRate()
+  );
 }
 
-/* -------------------- BALANCE CALCULATIONS -------------------- */
+/* ==================== BALANCE CALCULATIONS ==================== */
 
 /*
-  Income allocations are stored on each income record.
-  Changing settings later will NOT change old transactions.
+  Each income transaction saves its own allocation.
+  Changing the allocation settings affects new income only.
 */
 
 function getBalances() {
-  const balances = {};
-
-  function account(currency) {
-    if (!balances[currency]) {
-      balances[currency] = {
-        savings: 0,
-        spending: 0,
-        emergency: 0,
-        income: 0,
-        expenses: 0
-      };
+  const balances = {
+    USD: {
+      savings: 0,
+      spending: 0,
+      emergency: 0,
+      income: 0,
+      expenses: 0
+    },
+    LBP: {
+      savings: 0,
+      spending: 0,
+      emergency: 0,
+      income: 0,
+      expenses: 0
     }
-    return balances[currency];
-  }
+  };
 
-  for (const [currency, amount] of Object.entries(data.openingBalances)) {
-    const saved = numberValue(data.openingSavings[currency]);
-    const total = numberValue(amount);
+  for (const currency of ["USD", "LBP"]) {
+    const total = numberValue(data.openingBalances[currency]);
+    const saved = Math.min(
+      total,
+      Math.max(0, numberValue(data.openingSavings[currency]))
+    );
 
-    account(currency).savings += Math.min(saved, total);
-    account(currency).spending += Math.max(0, total - saved);
+    balances[currency].savings += saved;
+    balances[currency].spending += Math.max(0, total - saved);
   }
 
   for (const transaction of data.transactions) {
     const currency = transaction.currency || "USD";
+
+    if (!balances[currency]) continue;
+
+    const account = balances[currency];
     const amount = numberValue(transaction.amount);
-    const balance = account(currency);
 
     if (transaction.type === "income") {
       const allocation = transaction.allocation || {
@@ -229,27 +281,27 @@ function getBalances() {
         emergency: amount * 0.1
       };
 
-      balance.savings += numberValue(allocation.savings);
-      balance.spending += numberValue(allocation.spending);
-      balance.emergency += numberValue(allocation.emergency);
-      balance.income += amount;
+      account.savings += numberValue(allocation.savings);
+      account.spending += numberValue(allocation.spending);
+      account.emergency += numberValue(allocation.emergency);
+      account.income += amount;
     }
 
     if (transaction.type === "expense") {
-      balance.spending -= amount;
-      balance.expenses += amount;
+      account.spending -= amount;
+      account.expenses += amount;
     }
 
     if (transaction.type === "withdrawal") {
-      balance.savings -= amount;
-      balance.spending += amount;
+      account.savings -= amount;
+      account.spending += amount;
     }
   }
 
   return balances;
 }
 
-function totalInPreferredCurrency(key) {
+function totalBalance(key) {
   const balances = getBalances();
   const preferred = data.preferences.currency;
 
@@ -262,139 +314,246 @@ function totalInPreferredCurrency(key) {
   }, 0);
 }
 
-function getTotalIncome() {
+function transactionTotal(type, monthOnly = false) {
+  const month = today().slice(0, 7);
+
   return data.transactions
-    .filter((t) => t.type === "income")
-    .reduce((sum, t) => {
-      return sum + convertAmount(
-        t.amount,
-        t.currency,
-        data.preferences.currency,
-        t.exchangeRate || currentRate()
+    .filter((transaction) => {
+      if (transaction.type !== type) return false;
+
+      if (
+        monthOnly &&
+        !String(transaction.date || "").startsWith(month)
+      ) {
+        return false;
+      }
+
+      return true;
+    })
+    .reduce((sum, transaction) => {
+      return sum + preferredAmount(
+        transaction.amount,
+        transaction.currency,
+        transaction.exchangeRate
       );
     }, 0);
 }
 
-function getTotalExpenses() {
-  return data.transactions
-    .filter((t) => t.type === "expense")
-    .reduce((sum, t) => {
-      return sum + convertAmount(
-        t.amount,
-        t.currency,
-        data.preferences.currency,
-        t.exchangeRate || currentRate()
-      );
-    }, 0);
+/* ==================== NAVIGATION ==================== */
+
+function showPage(pageName) {
+  const pages = document.querySelectorAll(".page");
+  const navItems = document.querySelectorAll(".nav-item");
+
+  pages.forEach((page) => {
+    page.classList.toggle(
+      "active",
+      page.id === `page-${pageName}`
+    );
+  });
+
+  navItems.forEach((item) => {
+    item.classList.toggle(
+      "active",
+      item.dataset.page === pageName
+    );
+  });
+
+  window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
-/* -------------------- DASHBOARD -------------------- */
+function setupNavigation() {
+  document.querySelectorAll(".nav-item").forEach((button) => {
+    button.addEventListener("click", () => {
+      showPage(button.dataset.page);
+    });
+  });
+
+  document.querySelectorAll("[data-go]").forEach((button) => {
+    button.addEventListener("click", () => {
+      showPage(button.dataset.go);
+    });
+  });
+}
+
+/* ==================== DASHBOARD ==================== */
 
 function renderDashboard() {
   const currency = data.preferences.currency;
+  const balances = getBalances();
 
-  setText("totalSavings", money(totalInPreferredCurrency("savings"), currency));
-  setText(
-    "availableSpending",
-    money(totalInPreferredCurrency("spending"), currency)
-  );
-  setText(
-    "totalIncome",
-    money(getTotalIncome(), currency)
-  );
-  setText(
-    "totalExpenses",
-    money(getTotalExpenses(), currency)
-  );
-  setText(
-    "emergencyBalance",
-    money(totalInPreferredCurrency("emergency"), currency)
-  );
-  setText(
-    "savingsBalance",
-    money(totalInPreferredCurrency("savings"), currency)
-  );
+  const total = totalBalance("savings") +
+    totalBalance("spending") +
+    totalBalance("emergency");
 
-  const monthlyIncome = getTransactionsForMonth("income");
-  const monthlyExpenses = getTransactionsForMonth("expense");
+  setText("totalMoney", money(total, currency));
+  setText("totalSavings", money(totalBalance("savings"), currency));
+  setText("availableSpending", money(totalBalance("spending"), currency));
+  setText("emergencyBalance", money(totalBalance("emergency"), currency));
+
+  setText("monthIncome", money(transactionTotal("income", true), currency));
+  setText("monthExpenses", money(transactionTotal("expense", true), currency));
 
   setText(
     "monthlySavings",
-    money(monthlyIncome - monthlyExpenses, currency)
+    money(
+      transactionTotal("income", true) -
+      transactionTotal("expense", true),
+      currency
+    )
   );
+
+  setText("todayLabel", new Date().toLocaleDateString("en-US", {
+    weekday: "long",
+    month: "long",
+    day: "numeric"
+  }));
+
+  const name = data.profile.name.trim();
+
+  setText(
+    "welcomeTitle",
+    name ? `Welcome back, ${name}!` : "Welcome to MY FUTURE"
+  );
+
+  setText("currencyDisplay", currency);
 
   renderAllocation();
   renderRecentTransactions();
   renderTransactions();
-  renderSavingsChart();
+  renderMonthlyChart();
+  renderSavingsPage();
   renderGoals();
   renderJob();
-}
-
-function getTransactionsForMonth(type) {
-  const month = today().slice(0, 7);
-
-  return data.transactions
-    .filter((t) => t.type === type && String(t.date).startsWith(month))
-    .reduce((sum, t) => {
-      return sum + convertAmount(
-        t.amount,
-        t.currency,
-        data.preferences.currency,
-        t.exchangeRate || currentRate()
-      );
-    }, 0);
 }
 
 function renderAllocation() {
   const allocation = data.allocation;
 
-  setText("savingsPercentValue", `${allocation.savings}%`);
-  setText("spendingPercentValue", `${allocation.spending}%`);
-  setText("emergencyPercentValue", `${allocation.emergency}%`);
-
-  const savingsBar = $("savingsBar");
-  const spendingBar = $("spendingBar");
-  const emergencyBar = $("emergencyBar");
-
-  if (savingsBar) savingsBar.style.width = `${allocation.savings}%`;
-  if (spendingBar) spendingBar.style.width = `${allocation.spending}%`;
-  if (emergencyBar) emergencyBar.style.width = `${allocation.emergency}%`;
-
-  setText(
-    "allocationTotal",
+  setText("allocationTotal",
     `${allocation.savings + allocation.spending + allocation.emergency}%`
   );
+
+  setText("savingsPercentLabel", `${allocation.savings}%`);
+  setText("spendingPercentLabel", `${allocation.spending}%`);
+  setText("emergencyPercentLabel", `${allocation.emergency}%`);
+
+  const bars = [
+    ["savingsAllocationBar", allocation.savings],
+    ["spendingAllocationBar", allocation.spending],
+    ["emergencyAllocationBar", allocation.emergency]
+  ];
+
+  bars.forEach(([id, value]) => {
+    const element = $(id);
+    if (element) element.style.width = `${value}%`;
+  });
 }
 
-function transactionDescription(transaction) {
-  return transaction.notes ||
+function renderMonthlyChart() {
+  const container = $("monthlyChart");
+  if (!container) return;
+
+  const months = [];
+
+  for (let i = 5; i >= 0; i--) {
+    const date = new Date();
+    date.setDate(1);
+    date.setMonth(date.getMonth() - i);
+
+    const key = date.toISOString().slice(0, 7);
+
+    const income = data.transactions
+      .filter((t) => t.type === "income" &&
+        String(t.date).startsWith(key))
+      .reduce((sum, t) => sum + preferredAmount(
+        t.amount, t.currency, t.exchangeRate
+      ), 0);
+
+    const expenses = data.transactions
+      .filter((t) => t.type === "expense" &&
+        String(t.date).startsWith(key))
+      .reduce((sum, t) => sum + preferredAmount(
+        t.amount, t.currency, t.exchangeRate
+      ), 0);
+
+    months.push({
+      label: date.toLocaleDateString("en-US", { month: "short" }),
+      income,
+      expenses
+    });
+  }
+
+  const maximum = Math.max(
+    1,
+    ...months.flatMap((m) => [m.income, m.expenses])
+  );
+
+  container.innerHTML = `
+    <div class="chart-bars">
+      ${months.map((month) => `
+        <div class="chart-column">
+          <div class="chart-bar-pair">
+            <div class="chart-bar income-bar"
+              style="height:${month.income / maximum * 100}%"
+              title="Income: ${escapeHTML(money(month.income))}">
+            </div>
+            <div class="chart-bar expense-bar"
+              style="height:${month.expenses / maximum * 100}%"
+              title="Expenses: ${escapeHTML(money(month.expenses))}">
+            </div>
+          </div>
+          <small>${escapeHTML(month.label)}</small>
+        </div>
+      `).join("")}
+    </div>
+    <div class="chart-legend">
+      <span>Income</span>
+      <span>Expenses</span>
+    </div>
+  `;
+}
+
+/* ==================== TRANSACTIONS ==================== */
+
+function transactionTitle(transaction) {
+  return transaction.note ||
     transaction.category ||
     transaction.source ||
     transaction.type;
 }
 
-function renderTransactionItem(transaction) {
-  const isIncome = transaction.type === "income";
-  const isWithdrawal = transaction.type === "withdrawal";
-  const sign = isIncome ? "+" : isWithdrawal ? "↗" : "−";
-  const className = isIncome ? "income" : "expense";
+function transactionHTML(transaction) {
+  const income = transaction.type === "income";
+  const withdrawal = transaction.type === "withdrawal";
+  const sign = income ? "+" : withdrawal ? "↗" : "−";
+  const colorClass = income ? "income" : "expense";
 
   return `
     <div class="transaction-row">
       <div class="transaction-info">
-        <strong>${escapeHTML(transactionDescription(transaction))}</strong>
-        <small>${escapeHTML(transaction.date || "")} ·
-          ${escapeHTML(transaction.type)}</small>
+        <strong>${escapeHTML(transactionTitle(transaction))}</strong>
+        <small>
+          ${escapeHTML(transaction.date || "")}
+          · ${escapeHTML(transaction.type)}
+          · ${escapeHTML(transaction.currency || "USD")}
+        </small>
       </div>
-      <div class="transaction-amount ${className}">
-        ${sign}${escapeHTML(money(transaction.amount, transaction.currency))}
+
+      <div class="transaction-amount ${colorClass}">
+        ${sign}${escapeHTML(money(
+          transaction.amount,
+          transaction.currency || "USD"
+        ))}
       </div>
+
       <div class="transaction-actions">
-        <button type="button" data-edit="${escapeHTML(transaction.id)}"
-          aria-label="Edit transaction">Edit</button>
-        <button type="button" data-delete="${escapeHTML(transaction.id)}"
-          aria-label="Delete transaction">Delete</button>
+        <button type="button" data-edit="${escapeHTML(transaction.id)}">
+          Edit
+        </button>
+        <button type="button" data-delete="${escapeHTML(transaction.id)}">
+          Delete
+        </button>
       </div>
     </div>
   `;
@@ -409,81 +568,106 @@ function renderRecentTransactions() {
     .slice(0, 5);
 
   container.innerHTML = recent.length
-    ? recent.map(renderTransactionItem).join("")
-    : '<p class="empty-state">No transactions yet. Add your first income or expense.</p>';
+    ? recent.map(transactionHTML).join("")
+    : `<p class="empty-state">
+        No transactions yet. Add your first income or expense.
+      </p>`;
 }
 
 function renderTransactions() {
-  const container = $("transactionsList");
+  const container = $("allTransactions");
   if (!container) return;
 
   const search = ($("transactionSearch")?.value || "").toLowerCase();
   const filter = $("transactionFilter")?.value || "all";
 
   const results = [...data.transactions]
-    .filter((t) => {
-      const matchesType = filter === "all" || t.type === filter;
-      const text = [
-        t.category, t.source, t.notes, t.date
+    .filter((transaction) => {
+      const matchesType =
+        filter === "all" || transaction.type === filter;
+
+      const searchable = [
+        transaction.category,
+        transaction.source,
+        transaction.note,
+        transaction.date,
+        transaction.type
       ].join(" ").toLowerCase();
 
-      return matchesType && text.includes(search);
+      return matchesType && searchable.includes(search);
     })
     .sort((a, b) => String(b.date).localeCompare(String(a.date)));
 
   container.innerHTML = results.length
-    ? results.map(renderTransactionItem).join("")
-    : '<p class="empty-state">No matching transactions.</p>';
+    ? results.map(transactionHTML).join("")
+    : `<p class="empty-state">No matching transactions.</p>`;
 }
 
-/* -------------------- TRANSACTION MODAL -------------------- */
-
-function openTransactionModal(type = "income") {
-  const modal = $("transactionModal");
+function openTransactionDialog(type = "income", transaction = null) {
+  const dialog = $("transactionDialog");
   const form = $("transactionForm");
 
-  if (form) {
-    form.reset();
-
-    const typeInput = form.querySelector(
-      '[name="type"], #transactionType'
-    );
-    if (typeInput) typeInput.value = type;
-
-    const dateInput = form.querySelector(
-      '[name="date"], #transactionDate'
-    );
-    if (dateInput) dateInput.value = today();
-
-    const currencyInput = form.querySelector(
-      '[name="currency"], #transactionCurrency'
-    );
-    if (currencyInput) currencyInput.value = data.preferences.currency;
+  if (!dialog || !form) {
+    showToast("Transaction form could not be found.");
+    return;
   }
 
-  if (modal) {
-    modal.classList.add("open");
-    modal.setAttribute("aria-hidden", "false");
-  }
-}
+  form.reset();
 
-function closeTransactionModal() {
-  const modal = $("transactionModal");
-  if (modal) {
-    modal.classList.remove("open");
-    modal.setAttribute("aria-hidden", "true");
-  }
-}
+  editingId = transaction ? transaction.id : null;
 
-function createTransaction(form) {
-  const type = valueOf(form, ["type", "transactionType"], "income");
-  const amount = numberValue(
-    valueOf(form, ["amount", "transactionAmount"])
+  setText(
+    "transactionDialogTitle",
+    transaction ? "Edit Transaction" : "Add Transaction"
   );
 
-  const currency = valueOf(
+  setValue("editTransactionId", transaction?.id || "");
+  setValue("entryType", transaction?.type || type);
+  setValue("entryAmount", transaction?.amount ?? "");
+  setValue("entryCurrency",
+    transaction?.currency || data.preferences.currency
+  );
+  setValue("entryCategory", transaction?.category || "");
+  setValue("entryDate", transaction?.date || today());
+  setValue("entryNote", transaction?.note || "");
+
+  const source = form.querySelector(
+    '[name="source"], #entrySource'
+  );
+
+  if (source) source.value = transaction?.source || "";
+
+  setText(
+    "sourceLabel",
+    type === "income" ? "Income source" : "Details"
+  );
+
+  const notice = $("allocationNotice");
+  if (notice) {
+    notice.hidden = (transaction?.type || type) !== "income";
+  }
+
+  dialog.classList.add("open");
+  dialog.setAttribute("aria-hidden", "false");
+}
+
+function closeTransactionDialog() {
+  const dialog = $("transactionDialog");
+
+  if (dialog) {
+    dialog.classList.remove("open");
+    dialog.setAttribute("aria-hidden", "true");
+  }
+
+  editingId = null;
+}
+
+function saveTransaction(form) {
+  const type = getField(form, ["entryType"], "income");
+  const amount = numberValue(getField(form, ["entryAmount"]));
+  const currency = getField(
     form,
-    ["currency", "transactionCurrency"],
+    ["entryCurrency"],
     data.preferences.currency
   );
 
@@ -492,23 +676,48 @@ function createTransaction(form) {
     return;
   }
 
-  const transaction = {
+  if (!["USD", "LBP"].includes(currency)) {
+    showToast("Choose USD or LBP.");
+    return;
+  }
+
+  const existingId = getField(form, ["editTransactionId"]);
+  const existing = data.transactions.find(
+    (t) => t.id === (existingId || editingId)
+  );
+
+  const source = getField(form, ["entrySource", "source"]);
+  const category = getField(form, ["entryCategory"]);
+  const note = getField(form, ["entryNote"]);
+  const date = getField(form, ["entryDate"], today());
+
+  const transaction = existing || {
     id: makeId(),
-    type,
-    amount,
-    currency,
-    category: valueOf(form, ["category", "transactionCategory"]),
-    source: valueOf(form, ["source", "transactionSource"]),
-    date: valueOf(form, ["date", "transactionDate"], today()),
-    notes: valueOf(form, ["notes", "transactionNotes"]),
-    exchangeRate: currentRate(),
     createdAt: new Date().toISOString()
   };
 
-  if (type === "income") {
-    const percentages = { ...data.allocation };
+  transaction.type = type;
+  transaction.amount = amount;
+  transaction.currency = currency;
+  transaction.category = category;
+  transaction.source = source;
+  transaction.note = note;
+  transaction.date = date;
 
-    transaction.allocationPercentages = percentages;
+  if (!existing) {
+    transaction.exchangeRate = currentRate();
+  }
+
+  if (type === "income") {
+    /*
+      Existing income keeps its original allocation percentages.
+      New income uses the current settings.
+    */
+    const percentages = existing?.allocationPercentages ||
+      { ...data.allocation };
+
+    transaction.allocationPercentages = { ...percentages };
+
     transaction.allocation = {
       savings: amount * percentages.savings / 100,
       spending: amount * percentages.spending / 100,
@@ -517,142 +726,99 @@ function createTransaction(form) {
   }
 
   if (type === "expense") {
-    const available = getBalances()[currency]?.spending || 0;
+    const available = getBalances()[currency].spending;
 
-    if (amount > available) {
-      const accepted = window.confirm(
+    if (!existing && amount > available) {
+      if (!window.confirm(
         "This expense is greater than your available spending balance. Record it anyway?"
-      );
-      if (!accepted) return;
+      )) return;
     }
   }
 
   if (type === "withdrawal") {
-    const available = getBalances()[currency]?.savings || 0;
+    const available = getBalances()[currency].savings;
 
-    if (amount > available) {
-      showToast("You don't have enough savings in this currency.");
+    if (!existing && amount > available) {
+      showToast("Not enough savings in this currency.");
       return;
     }
   }
 
-  data.transactions.push(transaction);
-  saveData();
-  closeTransactionModal();
-  renderAll();
-  showToast("Transaction added successfully.");
-}
-
-/* -------------------- EDIT AND DELETE -------------------- */
-
-function editTransaction(id) {
-  const transaction = data.transactions.find((t) => t.id === id);
-  if (!transaction) return;
-
-  editingId = id;
-
-  const form = $("editTransactionForm");
-  const modal = $("editTransactionModal");
-
-  if (!form || !modal) {
-    showToast("The edit form is not available in this version.");
-    return;
+  if (existing) {
+    const index = data.transactions.findIndex(
+      (t) => t.id === existing.id
+    );
+    data.transactions[index] = transaction;
+  } else {
+    data.transactions.push(transaction);
   }
-
-  const fields = {
-    amount: transaction.amount,
-    currency: transaction.currency,
-    category: transaction.category,
-    source: transaction.source,
-    date: transaction.date,
-    notes: transaction.notes
-  };
-
-  for (const [name, value] of Object.entries(fields)) {
-    const input = form.elements.namedItem(name) ||
-      form.querySelector(`#edit${name[0].toUpperCase()}${name.slice(1)}`);
-
-    if (input) input.value = value ?? "";
-  }
-
-  modal.classList.add("open");
-  modal.setAttribute("aria-hidden", "false");
-}
-
-function saveEditedTransaction(form) {
-  const transaction = data.transactions.find((t) => t.id === editingId);
-  if (!transaction) return;
-
-  const amount = numberValue(valueOf(form, ["amount", "editAmount"]));
-  if (amount <= 0) {
-    showToast("Enter a valid amount.");
-    return;
-  }
-
-  const currency = valueOf(
-    form,
-    ["currency", "editCurrency"],
-    transaction.currency
-  );
-
-  transaction.amount = amount;
-  transaction.currency = currency;
-  transaction.category = valueOf(
-    form, ["category", "editCategory"], transaction.category
-  );
-  transaction.source = valueOf(
-    form, ["source", "editSource"], transaction.source
-  );
-  transaction.date = valueOf(
-    form, ["date", "editDate"], transaction.date
-  );
-  transaction.notes = valueOf(
-    form, ["notes", "editNotes"], transaction.notes
-  );
-
-  if (transaction.type === "income") {
-    const percentages = transaction.allocationPercentages ||
-      data.allocation;
-
-    transaction.allocationPercentages = percentages;
-    transaction.allocation = {
-      savings: amount * percentages.savings / 100,
-      spending: amount * percentages.spending / 100,
-      emergency: amount * percentages.emergency / 100
-    };
-  }
-
-  transaction.exchangeRate = currentRate();
 
   saveData();
-  closeEditModal();
+  closeTransactionDialog();
   renderAll();
-  showToast("Transaction updated.");
+  showToast(existing ? "Transaction updated." : "Transaction added.");
 }
 
 function deleteTransaction(id) {
-  const accepted = window.confirm(
+  if (!window.confirm(
     "Delete this transaction? Your balances will be recalculated."
+  )) return;
+
+  data.transactions = data.transactions.filter(
+    (transaction) => transaction.id !== id
   );
 
-  if (!accepted) return;
-
-  data.transactions = data.transactions.filter((t) => t.id !== id);
   saveData();
   renderAll();
   showToast("Transaction deleted.");
 }
 
-function closeEditModal() {
-  const modal = $("editTransactionModal");
-  if (modal) {
-    modal.classList.remove("open");
-    modal.setAttribute("aria-hidden", "true");
+/* ==================== SAVINGS PAGE ==================== */
+
+function renderSavingsPage() {
+  const balances = getBalances();
+  const preferred = data.preferences.currency;
+
+  setText("savingsPageBalance", money(totalBalance("savings"), preferred));
+
+  for (const currency of ["USD", "LBP"]) {
+    setText(
+      currency === "USD" ? "usdSavings" : "lbpSavings",
+      money(balances[currency].savings, currency)
+    );
+
+    setText(
+      currency === "USD" ? "usdSpending" : "lbpSpending",
+      money(balances[currency].spending, currency)
+    );
+
+    setText(
+      currency === "USD" ? "usdEmergency" : "lbpEmergency",
+      money(balances[currency].emergency, currency)
+    );
   }
-  editingId = null;
+
+  setText(
+    "savingsEmergencyBalance",
+    money(totalBalance("emergency"), preferred)
+  );
+
+  const history = $("savingsHistory");
+
+  if (history) {
+    const items = data.transactions
+      .filter((t) => t.type === "income" || t.type === "withdrawal")
+      .sort((a, b) => String(b.date).localeCompare(String(a.date)))
+      .slice(0, 12);
+
+    history.innerHTML = items.length
+      ? items.map(transactionHTML).join("")
+      : `<p class="empty-state">Your savings activity will appear here.</p>`;
+  }
 }
 
-/* -------------------- SAVINGS GOALS -------------------- */
+
+==================== GOALS ==================== */
 
 function renderGoals() {
   const container = $("goalsList");
@@ -660,14 +826,15 @@ function renderGoals() {
 
   if (!data.goals.length) {
     container.innerHTML =
-      '<p class="empty-state">Create your first savings goal.</p>';
+      `<p class="empty-state">Create your first savings goal.</p>`;
     return;
   }
 
   container.innerHTML = data.goals.map((goal) => {
-    const balance = getBalances()[goal.currency]?.savings || 0;
-    const progress = goal.target > 0
-      ? Math.min(100, Math.max(0, balance / goal.target * 100))
+    const saved = numberValue(goal.saved);
+    const target = numberValue(goal.target);
+    const progress = target > 0
+      ? Math.min(100, Math.max(0, saved / target * 100))
       : 0;
 
     return `
@@ -678,27 +845,28 @@ function renderGoals() {
             Delete
           </button>
         </div>
-        <p>${escapeHTML(money(balance, goal.currency))} saved of
-          ${escapeHTML(money(goal.target, goal.currency))}</p>
+        <p>${escapeHTML(money(saved, goal.currency))} saved of
+          ${escapeHTML(money(target, goal.currency))}</p>
         <div class="progress-track">
           <div class="progress-fill" style="width:${progress}%"></div>
         </div>
-        <small>${progress.toFixed(0)}% complete ·
-          ${escapeHTML(goal.currency)}</small>
+        <small>${progress.toFixed(0)}% complete</small>
+        <button type="button" data-contribute-goal="${escapeHTML(goal.id)}">
+          Add progress
+        </button>
       </article>
     `;
   }).join("");
 }
 
 function createGoal(form) {
-  const name = valueOf(form, ["name", "goalName"]).trim();
-  const target = numberValue(valueOf(form, ["target", "goalTarget"]));
-  const currency = valueOf(
-    form, ["currency", "goalCurrency"], data.preferences.currency
-  );
+  const name = getField(form, ["goalName"]).trim();
+  const target = numberValue(getField(form, ["goalTarget"]));
+  const currency = getField(form, ["goalCurrency"], data.preferences.currency);
+  const saved = numberValue(getField(form, ["goalSaved"]));
 
-  if (!name || target <= 0) {
-    showToast("Enter a goal name and a target greater than zero.");
+  if (!name || target <= 0 || saved < 0 || saved > target) {
+    showToast("Enter a valid goal name, target and starting amount.");
     return;
   }
 
@@ -706,14 +874,16 @@ function createGoal(form) {
     id: makeId(),
     name,
     target,
+    saved,
     currency,
     createdAt: today()
   });
 
   saveData();
   form.reset();
+  closeGoalDialog();
   renderGoals();
-  showToast("Savings goal created.");
+  showToast("Your goal has been created.");
 }
 
 function deleteGoal(id) {
@@ -724,58 +894,578 @@ function deleteGoal(id) {
   renderGoals();
 }
 
-/* -------------------- SUMMER JOB MODE -------------------- */
+function contributeToGoal(id) {
+  const goal = data.goals.find((item) => item.id === id);
+  if (!goal) return;
+
+  const remaining = Math.max(0, goal.target - goal.saved);
+
+  if (remaining <= 0) {
+    showToast("This goal is already complete!");
+    return;
+  }
+
+  const answer = window.prompt(
+    `How much progress should be added to ${goal.name}? (${goal.currency})`
+  );
+
+  if (answer === null) return;
+
+  const amount = numberValue(answer);
+
+  if (amount <= 0 || amount > remaining) {
+    showToast("Enter a valid amount up to the remaining target.");
+    return;
+  }
+
+  goal.saved += amount;
+  saveData();
+  renderGoals();
+  showToast("Goal progress updated.");
+}
+
+function openGoalDialog() {
+  const dialog = $("goalDialog");
+  const form = $("goalForm");
+
+  if (form) {
+    form.reset();
+    setValue("goalCurrency", data.preferences.currency);
+  }
+
+  if (dialog) {
+    dialog.classList.add("open");
+    dialog.setAttribute("aria-hidden", "false");
+  }
+}
+
+function closeGoalDialog() {
+  const dialog = $("goalDialog");
+
+  if (dialog) {
+    dialog.classList.remove("open");
+    dialog.setAttribute("aria-hidden", "true");
+  }
+}
+
+/* ==================== SUMMER JOB MODE ==================== */
 
 function renderJob() {
   const job = data.job;
   const pay = numberValue(job.pay);
-  let monthlyEstimate = 0;
+  let estimate = 0;
 
   if (job.frequency === "daily") {
-    monthlyEstimate = pay * numberValue(job.days) * 4.33;
+    estimate = pay * numberValue(job.days) * 4.33;
   } else if (job.frequency === "weekly") {
-    monthlyEstimate = pay * 4.33;
+    estimate = pay * 4.33;
   } else {
-    monthlyEstimate = pay;
+    estimate = pay;
   }
 
-  setText(
-    "estimatedMonthlyEarnings",
-    money(monthlyEstimate, data.preferences.currency)
-  );
+  const currency = job.currency || data.preferences.currency;
+
+  setText("jobEstimated", money(estimate, currency));
 
   const actual = data.transactions
     .filter((t) =>
       t.type === "income" &&
-      (t.category === "salary" || t.source === "salary")
+      (
+        t.category === "salary" ||
+        (t.source || "").toLowerCase() === "salary" ||
+        (t.source || "").toLowerCase() === "job"
+      )
     )
-    .reduce((sum, t) => sum + convertAmount(
-      t.amount,
-      t.currency,
-      data.preferences.currency,
-      t.exchangeRate || currentRate()
+    .reduce((sum, t) => sum + preferredAmount(
+      t.amount, t.currency, t.exchangeRate
     ), 0);
 
-  setText(
-    "actualSalaryReceived",
-    money(actual, data.preferences.currency)
-  );
-
-  setText("jobPayDisplay", money(pay, data.preferences.currency));
-  setText("jobHoursDisplay", `${numberValue(job.hours)} hours`);
-  setText("jobDaysDisplay", `${numberValue(job.days)} days`);
+  setText("jobActual", money(actual, data.preferences.currency));
 }
 
-/* -------------------- APPEARANCE -------------------- */
+function saveJobSettings(form) {
+  data.job = {
+    name: getField(form, ["jobName"]),
+    pay: numberValue(getField(form, ["jobPay"])),
+    frequency: getField(form, ["jobFrequency"], "weekly"),
+    currency: getField(form, ["jobCurrency"], "USD"),
+    hours: numberValue(getField(form, ["jobHours"])),
+    days: numberValue(getField(form, ["jobDays"], 5))
+  };
 
-function applyTheme() {
-  const preferences = data.preferences;
-  const body = document.body;
+  saveData();
+  renderJob();
+  showToast("Job settings saved.");
+}
 
-  if (body) {
-    body.dataset.theme = preferences.theme || "midnight";
-    body.dataset.mode = preferences.mode || "dark";
+function recordSalary() {
+  const job = data.job;
+
+  if (numberValue(job.pay) <= 0) {
+    showToast("Set your salary in Summer Job Mode first.");
+    return;
   }
 
-  document.documentElement.style.removeProperty("--bg");
-  document
+  const amount = numberValue(job.pay);
+
+  const transaction = {
+    id: makeId(),
+    type: "income",
+    amount,
+    currency: job.currency || "USD",
+    category: "salary",
+    source: "Salary",
+    note: job.name ? `${job.name} salary` : "Summer job salary",
+    date: today(),
+    exchangeRate: currentRate(),
+    allocationPercentages: { ...data.allocation },
+    allocation: {
+      savings: amount * data.allocation.savings / 100,
+      spending: amount * data.allocation.spending / 100,
+      emergency: amount * data.allocation.emergency / 100
+    },
+    createdAt: new Date().toISOString()
+  };
+
+  data.transactions.push(transaction);
+  saveData();
+  renderAll();
+  showToast("Salary payment recorded.");
+}
+
+/* ==================== SETTINGS ==================== */
+
+function renderSettings() {
+  setValue("profileName", data.profile.name);
+  setValue("preferredCurrency", data.preferences.currency);
+  setValue("exchangeRate", data.preferences.exchangeRate);
+
+  setValue("settingsSavings", data.allocation.savings);
+  setValue("settingsSpending", data.allocation.spending);
+  setValue("settingsEmergency", data.allocation.emergency);
+
+  setText("settingsSavingsValue", `${data.allocation.savings}%`);
+  setText("settingsSpendingValue", `${data.allocation.spending}%`);
+  setText("settingsEmergencyValue", `${data.allocation.emergency}%`);
+
+  setText(
+    "settingsAllocationTotal",
+    `${data.allocation.savings + data.allocation.spending + data.allocation.emergency}%`
+  );
+
+  setValue("themeSelect", data.preferences.theme);
+  setValue("modeSelect", data.preferences.mode);
+
+  setValue("startUsdTotal", data.openingBalances.USD);
+  setValue("startUsdSaved", data.openingSavings.USD);
+  setValue("startLbpTotal", data.openingBalances.LBP);
+  setValue("startLbpSaved", data.openingSavings.LBP);
+}
+
+function saveProfile(form) {
+  data.profile.name = getField(form, ["profileName"]).trim();
+  saveData();
+  renderDashboard();
+  showToast("Profile updated.");
+}
+
+function saveCurrencySettings(form) {
+  const currency = getField(form, ["preferredCurrency"], "USD");
+  const rate = numberValue(getField(form, ["exchangeRate"]));
+
+  if (!["USD", "LBP"].includes(currency) || rate <= 0) {
+    showToast("Choose a currency and enter a valid exchange rate.");
+    return;
+  }
+
+  data.preferences.currency = currency;
+  data.preferences.exchangeRate = rate;
+
+  saveData();
+  renderAll();
+  showToast("Currency settings saved.");
+}
+
+function updateAllocationLabels() {
+  const savings = numberValue($("settingsSavings")?.value);
+  const spending = numberValue($("settingsSpending")?.value);
+  const emergency = numberValue($("settingsEmergency")?.value);
+
+  setText("settingsSavingsValue", `${savings}%`);
+  setText("settingsSpendingValue", `${spending}%`);
+  setText("settingsEmergencyValue", `${emergency}%`);
+
+  setText(
+    "settingsAllocationTotal",
+    `${savings + spending + emergency}%`
+  );
+}
+
+function saveAllocationSettings() {
+  const savings = numberValue($("settingsSavings")?.value);
+  const spending = numberValue($("settingsSpending")?.value);
+  const emergency = numberValue($("settingsEmergency")?.value);
+
+  if (
+    savings < 0 || spending < 0 || emergency < 0 ||
+    savings + spending + emergency !== 100
+  ) {
+    showToast("Your percentages must add up to 100%.");
+    return;
+  }
+
+  data.allocation = { savings, spending, emergency };
+
+  saveData();
+  renderAll();
+  showToast("Allocation saved for future income.");
+}
+
+function saveAppearance() {
+  data.preferences.theme = $("themeSelect")?.value || "midnight";
+  data.preferences.mode = $("modeSelect")?.value || "dark";
+
+  applyTheme();
+  saveData();
+  showToast("Appearance updated.");
+}
+
+function saveStartingBalances(form) {
+  const usdTotal = numberValue(getField(form, ["startUsdTotal"]));
+  const usdSaved = numberValue(getField(form, ["startUsdSaved"]));
+  const lbpTotal = numberValue(getField(form, ["startLbpTotal"]));
+  const lbpSaved = numberValue(getField(form, ["startLbpSaved"]));
+
+  if (
+    usdTotal < 0 || usdSaved < 0 ||
+    lbpTotal < 0 || lbpSaved < 0 ||
+    usdSaved > usdTotal || lbpSaved > lbpTotal
+  ) {
+    showToast("Check your starting balances.");
+    return;
+  }
+
+  data.openingBalances = { USD: usdTotal, LBP: lbpTotal };
+  data.openingSavings = { USD: usdSaved, LBP: lbpSaved };
+
+  saveData();
+  renderAll();
+  showToast("Starting balances saved.");
+}
+
+function applyTheme() {
+  document.body.dataset.theme = data.preferences.theme || "midnight";
+  document.body.dataset.mode = data.preferences.mode || "dark";
+}
+
+/* ==================== BACKUP AND RESTORE ==================== */
+
+function exportData() {
+  const backup = {
+    app: "MY FUTURE",
+    version: 2,
+    exportedAt: new Date().toISOString(),
+    data
+  };
+
+  const blob = new Blob(
+    [JSON.stringify(backup, null, 2)],
+    { type: "application/json" }
+  );
+
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+
+  link.href = url;
+  link.download = `my-future-backup-${today()}.json`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+
+  URL.revokeObjectURL(url);
+  showToast("Backup exported.");
+}
+
+function importData(file) {
+  if (!file) return;
+
+  const reader = new FileReader();
+
+  reader.onload = () => {
+    try {
+      const parsed = JSON.parse(reader.result);
+      const imported = parsed.data || parsed;
+
+      if (
+        !imported ||
+        !Array.isArray(imported.transactions) ||
+        !Array.isArray(imported.goals)
+      ) {
+        throw new Error("Invalid backup file");
+      }
+
+      if (!window.confirm(
+        "Restore this backup? Your current app data will be replaced."
+      )) return;
+
+      data = {
+        ...clone(DEFAULT_DATA),
+        ...imported,
+        profile: { ...DEFAULT_DATA.profile, ...(imported.profile || {}) },
+        preferences: { ...DEFAULT_DATA.preferences, ...(imported.preferences || {}) },
+        allocation: { ...DEFAULT_DATA.allocation, ...(imported.allocation || {}) },
+        openingBalances: { ...DEFAULT_DATA.openingBalances, ...(imported.openingBalances || {}) },
+        openingSavings: { ...DEFAULT_DATA.openingSavings, ...(imported.openingSavings || {}) },
+        job: { ...DEFAULT_DATA.job, ...(imported.job || {}) }
+      };
+
+      saveData();
+      applyTheme();
+      renderAll();
+      showToast("Backup restored successfully.");
+    } catch (error) {
+      console.error(error);
+      showToast("That backup file is not valid.");
+    }
+  };
+
+  reader.readAsText(file);
+}
+
+function resetData() {
+  if (!window.confirm(
+    "This will permanently delete all MY FUTURE data stored in this browser. Continue?"
+  )) return;
+
+  if (!window.confirm("Confirm one more time to reset everything.")) return;
+
+  data = clone(DEFAULT_DATA);
+  saveData();
+  applyTheme();
+  renderAll();
+  showToast("MY FUTURE has been reset.");
+}
+
+/* ==================== BUDGET ASSISTANT ==================== */
+
+function assistantReply(question) {
+  const q = question.toLowerCase();
+  const currency = data.preferences.currency;
+
+  const savings = totalBalance("savings");
+  const spending = totalBalance("spending");
+  const emergency = totalBalance("emergency");
+  const income = transactionTotal("income", true);
+  const expenses = transactionTotal("expense", true);
+
+  if (q.includes("save") || q.includes("savings") || q.includes("goal")) {
+    return `Your current savings balance is ${money(savings, currency)}. Your savings allocation is ${data.allocation.savings}%. Try setting a clear goal and adding to it regularly.`;
+  }
+
+  if (q.includes("spend") || q.includes("budget") || q.includes("available")) {
+    return `Your available spending balance is ${money(spending, currency)}. Your spending allocation is ${data.allocation.spending}%. Check your recent expenses before making a new purchase.`;
+  }
+
+  if (q.includes("emergency")) {
+    return `Your emergency fund balance is ${money(emergency, currency)}. Your emergency allocation is ${data.allocation.emergency}%.`;
+  }
+
+  if (q.includes("month") || q.includes("income") || q.includes("expense")) {
+    return `This month, your recorded income is ${money(income, currency)} and expenses are ${money(expenses, currency)}. The difference is ${money(income - expenses, currency)}.`;
+  }
+
+  if (q.includes("allocation") || q.includes("percentage")) {
+    return `Your allocation is ${data.allocation.savings}% savings, ${data.allocation.spending}% spending and ${data.allocation.emergency}% emergency. Changes apply to future income only.`;
+  }
+
+  if (q.includes("hello") || q.includes("hi")) {
+    return "Hello! I can help you understand your savings, spending, monthly income and budget allocation.";
+  }
+
+  return `Your overview: savings ${money(savings, currency)}, spending ${money(spending, currency)}, emergency fund ${money(emergency, currency)}. You can ask about savings, spending, monthly income or allocation.`;
+}
+
+function addChatMessage(message, sender) {
+  const container = $("chatMessages");
+  if (!container) return;
+
+  const item = document.createElement("div");
+  item.className = sender === "user"
+    ? "chat-message user"
+    : "chat-message assistant";
+
+  item.textContent = message;
+  container.appendChild(item);
+  container.scrollTop = container.scrollHeight;
+}
+
+function askAssistant(question) {
+  const cleanQuestion = question.trim();
+  if (!cleanQuestion) return;
+
+  addChatMessage(cleanQuestion, "user");
+  addChatMessage(assistantReply(cleanQuestion), "assistant");
+}
+
+/* ==================== EVENT LISTENERS ==================== */
+
+function setupTransactionEvents() {
+  $("addIncomeTop")?.addEventListener("click", () => {
+    openTransactionDialog("income");
+  });
+
+  $("addTransactionButton")?.addEventListener("click", () => {
+    openTransactionDialog("expense");
+  });
+
+  $("withdrawSavingsButton")?.addEventListener("click", () => {
+    openTransactionDialog("withdrawal");
+  });
+
+  $("closeTransactionDialog")?.addEventListener("click", closeTransactionDialog);
+  $("cancelTransaction")?.addEventListener("click", closeTransactionDialog);
+
+  $("transactionForm")?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    saveTransaction(event.currentTarget);
+  });
+
+  $("transactionSearch")?.addEventListener("input", renderTransactions);
+  $("transactionFilter")?.addEventListener("change", renderTransactions);
+}
+
+function setupGoalEvents() {
+  $("addGoalButton")?.addEventListener("click", openGoalDialog);
+  $("closeGoalDialog")?.addEventListener("click", closeGoalDialog);
+  $("cancelGoal")?.addEventListener("click", closeGoalDialog);
+
+  $("goalForm")?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    createGoal(event.currentTarget);
+  });
+}
+
+function setupSettingsEvents() {
+  $("profileForm")?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    saveProfile(event.currentTarget);
+  });
+
+  $("currencyForm")?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    saveCurrencySettings(event.currentTarget);
+  });
+
+  $("allocationForm")?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    saveAllocationSettings();
+  });
+
+  ["settingsSavings", "settingsSpending", "settingsEmergency"]
+    .forEach((id) => {
+      $(id)?.addEventListener("input", updateAllocationLabels);
+    });
+
+  $("saveAppearanceButton")?.addEventListener("click", saveAppearance);
+
+  $("startingForm")?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    saveStartingBalances(event.currentTarget);
+  });
+
+  $("exportButton")?.addEventListener("click", exportData);
+
+  $("importFile")?.addEventListener("change", (event) => {
+    importData(event.target.files?.[0]);
+    event.target.value = "";
+  });
+
+  $("resetButton")?.addEventListener("click", resetData);
+}
+
+function setupJobEvents() {
+  $("jobForm")?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    saveJobSettings(event.currentTarget);
+  });
+
+  $("recordSalaryButton")?.addEventListener("click", recordSalary);
+}
+
+function setupAssistantEvents() {
+  $("assistantForm")?.addEventListener("submit", (event) => {
+    event.preventDefault();
+
+    const input = $("assistantQuestion");
+    if (!input) return;
+
+    askAssistant(input.value);
+    input.value = "";
+  });
+
+  document.querySelectorAll("[data-question]").forEach((button) => {
+    button.addEventListener("click", () => {
+      askAssistant(button.dataset.question || button.textContent);
+    });
+  });
+}
+
+function setupDynamicActions() {
+  document.addEventListener("click", (event) => {
+    const editButton = event.target.closest("[data-edit]");
+    const deleteButton = event.target.closest("[data-delete]");
+    const deleteGoalButton = event.target.closest("[data-delete-goal]");
+    const contributeButton = event.target.closest("[data-contribute-goal]");
+
+    if (editButton) {
+      const transaction = data.transactions.find(
+        (t) => t.id === editButton.dataset.edit
+      );
+
+      if (transaction) {
+        openTransactionDialog(transaction.type, transaction);
+      }
+    }
+
+    if (deleteButton) {
+      deleteTransaction(deleteButton.dataset.delete);
+    }
+
+    if (deleteGoalButton) {
+      deleteGoal(deleteGoalButton.dataset.deleteGoal);
+    }
+
+    if (contributeButton) {
+      contributeToGoal(contributeButton.dataset.contributeGoal);
+    }
+  });
+}
+
+/* ==================== INITIALIZATION ==================== */
+
+function renderAll() {
+  renderDashboard();
+  renderSettings();
+}
+
+function initializeApp() {
+  applyTheme();
+
+  setupNavigation();
+  setupTransactionEvents();
+  setupGoalEvents();
+  setupSettingsEvents();
+  setupJobEvents();
+  setupAssistantEvents();
+  setupDynamicActions();
+
+  renderAll();
+
+  console.log("MY FUTURE initialized successfully.");
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", initializeApp);
+} else {
+  initializeApp();
+}
