@@ -397,5 +397,34 @@
   <div class="toast" id="toast" role="status"></div>
 
   <script src="./app.js" defer></script>
+<script>
+document.addEventListener("click", function(event) {
+  const button = event.target.closest("[data-page]");
+  if (!button) return;
+
+  const pageName = button.dataset.page;
+  const targetPage = document.getElementById("page-" + pageName);
+
+  if (!targetPage) return;
+
+  document.querySelectorAll(".page").forEach(function(page) {
+    page.classList.remove("active");
+  });
+
+  document.querySelectorAll(".nav-link").forEach(function(link) {
+    link.classList.remove("active");
+  });
+
+  targetPage.classList.add("active");
+
+  document.querySelectorAll(
+    '.nav-link[data-page="' + pageName + '"]'
+  ).forEach(function(link) {
+    link.classList.add("active");
+  });
+
+  window.scrollTo(0, 0);
+});
+</script>
 </body>
 </html>
