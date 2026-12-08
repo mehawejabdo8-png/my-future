@@ -359,11 +359,10 @@ function showPage(pageName) {
     );
   });
 
-document.querySelectorAll(".nav-item").forEach(item => {
-  item.classList.toggle("active", item.dataset.page === pageName);
-});
-
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  window.scrollTo({
+    top: 0,
+    behavior: "smooth"
+  });
 }
 
 function setupNavigation() {
