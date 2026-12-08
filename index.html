@@ -1,296 +1,401 @@
-
+ 
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0b1220">
-<meta name="description" content="MY FUTURE - Your personal money manager">
-<title>MY FUTURE | Money Manager</title>
-<link rel="manifest" href="./manifest.json">
-<link rel="stylesheet" href="./style.css">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="MY FUTURE">
-
-<style>
-/* Essential finishing styles and mobile layout */
-.toast {
- position:fixed;z-index:200;bottom:25px;left:50%;
- transform:translate(-50%,20px);opacity:0;pointer-events:none;
- max-width:90%;padding:12px 18px;border-radius:12px;
- background:var(--surface-3,#21324b);color:var(--text,#fff);
- border:1px solid var(--border);box-shadow:var(--shadow);
- transition:.25s;font-size:13px;
-}
-.toast.show {opacity:1;transform:translate(-50%,0)}
-dialog {
- width:min(500px,calc(100% - 24px));max-height:90vh;overflow:auto;
- border:1px solid var(--border);border-radius:18px;
- padding:22px;background:var(--surface);color:var(--text);
-}
-dialog::backdrop {background:rgba(0,0,0,.7);backdrop-filter:blur(5px)}
-.dialog-form {display:grid;gap:12px}
-.dialog-form h2 {margin:0 0 8px}
-.dialog-actions {display:flex;gap:8px;flex-wrap:wrap}
-#toast {font-weight:700}
-.stat-card h2,.goal-card h3 {overflow-wrap:anywhere}
-button:disabled {opacity:.5}
-@media(max-width:850px) {
- .app-layout {grid-template-columns:1fr}
- .sidebar {padding:12px;position:sticky;top:76px;z-index:15;overflow-x:auto}
- .sidebar .nav-heading,.sidebar-bottom {display:none}
- .main-nav {display:flex;gap:6px;min-width:max-content}
- .nav-link {width:auto;white-space:nowrap;padding:10px}
- .main-content {padding:20px 14px}
- .stats-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
- .content-grid {grid-template-columns:1fr}
- .topbar {padding:0 14px}
- .status-label {display:none}
-}
-@media(max-width:520px) {
- .page-heading {align-items:flex-start;flex-direction:column}
- .page-heading>.primary-button {width:100%}
- .stats-grid {gap:9px}
- .stat-card {padding:14px}
- .panel {padding:15px}
- .filter-row {grid-template-columns:1fr}
- .form-grid {grid-template-columns:1fr}
- .goals-grid {grid-template-columns:1fr}
- .currency-toolbar {justify-content:flex-start}
- .transaction-item {align-items:flex-start}
- .transaction-amount {font-size:11px}
- .assistant-input-row {align-items:stretch}
-}
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0b1220">
+  <meta name="description" content="MY FUTURE - Your personal savings and money manager.">
+  <title>MY FUTURE</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" href="./icon-192.png">
+  <link rel="stylesheet" href="./style.css">
 </head>
-
 <body>
-<div class="app-shell">
+  <div class="app-shell">
 
-<header class="topbar">
- <a href="#dashboard" class="brand">
-  <span class="brand-icon">M</span>
-  <span><strong>MY FUTURE</strong><small>YOUR MONEY. YOUR FUTURE.</small></span>
- </a>
- <div class="topbar-actions">
-  <span class="status-label"><span class="status-dot"></span> Personal account</span>
-  <button id="themeToggle" class="icon-button" type="button" aria-label="Toggle appearance">☼</button>
- </div>
-</header>
+    <aside class="sidebar">
+      <a class="brand" href="#" aria-label="MY FUTURE">
+        <span class="brand-icon">M</span>
+        <span class="brand-name">MY FUTURE<small>YOUR MONEY. YOUR FUTURE.</small></span>
+      </a>
 
-<div class="app-layout">
-<aside class="sidebar">
- <p class="nav-heading">MAIN MENU</p>
- <nav class="main-nav">
-  <button class="nav-link active" data-page="dashboard" type="button"><span>▦</span> Dashboard</button>
-  <button class="nav-link" data-page="transactions" type="button"><span>⇄</span> Transactions</button>
-  <button class="nav-link" data-page="savings" type="button"><span>◈</span> My Savings</button>
-  <button class="nav-link" data-page="goals" type="button"><span>◎</span> Savings Goals</button>
-  <button class="nav-link" data-page="job" type="button"><span>▤</span> Summer Job</button>
-  <button class="nav-link" data-page="assistant" type="button"><span>✦</span> Money Assistant</button>
- </nav>
- <div class="sidebar-bottom">
-  <p class="nav-heading">PERSONAL</p>
-  <button class="nav-link" data-page="settings" type="button"><span>⚙</span> Settings</button>
-  <div class="sidebar-note"><span>✦</span><p>Small steps today.<br><strong>Big plans tomorrow.</strong></p></div>
- </div>
-</aside>
+      <p class="nav-label">MENU</p>
+      <nav class="navigation">
+        <button class="nav-item active" data-page="dashboard"><span>⌂</span> Dashboard</button>
+        <button class="nav-item" data-page="transactions"><span>↕</span> Transactions</button>
+        <button class="nav-item" data-page="savings"><span>◈</span> My Savings</button>
+        <button class="nav-item" data-page="goals"><span>◎</span> Savings Goals</button>
+        <button class="nav-item" data-page="job"><span>▤</span> Summer Job</button>
+        <button class="nav-item" data-page="assistant"><span>✦</span> Money Assistant</button>
+      </nav>
 
-<main class="main-content">
+      <div class="sidebar-bottom">
+        <button class="nav-item" data-page="settings"><span>⚙</span> Settings</button>
+        <div class="sidebar-note">
+          <span class="note-dot"></span>
+          <div><strong>Your future starts today.</strong><small>Every little bit counts.</small></div>
+        </div>
+      </div>
+    </aside>
 
-<section class="page active" id="page-dashboard">
- <div class="page-heading">
-  <div><p class="eyebrow">YOUR FINANCIAL OVERVIEW</p><h1>Dashboard</h1><p class="muted" id="welcomeMessage">Welcome to your personal money space.</p></div>
-  <button class="primary-button" id="quickAddButton" type="button">+ Add transaction</button>
- </div>
- <div class="currency-toolbar"><span>Display currency</span>
-  <select id="dashboardCurrency"><option value="USD">USD ($)</option><option value="LBP">LBP (ل.ل)</option></select>
- </div>
- <div class="stats-grid">
-  <article class="stat-card balance-card"><div class="stat-top"><span>Total savings</span><span class="stat-icon">◈</span></div><h2 id="totalSavings">$0.00</h2><p class="stat-caption">Savings and emergency fund</p></article>
-  <article class="stat-card"><div class="stat-top"><span>Available spending</span><span class="stat-icon">◉</span></div><h2 id="availableSpending">$0.00</h2><p class="stat-caption">Remaining spending balance</p></article>
-  <article class="stat-card"><div class="stat-top"><span>Total income</span><span class="stat-icon">↗</span></div><h2 id="totalIncome">$0.00</h2><p class="stat-caption">Money received</p></article>
-  <article class="stat-card"><div class="stat-top"><span>Total expenses</span><span class="stat-icon">↘</span></div><h2 id="totalExpenses">$0.00</h2><p class="stat-caption">Money spent</p></article>
- </div>
- <div class="content-grid">
-  <article class="panel"><div class="panel-heading"><div><p class="eyebrow">YOUR PROGRESS</p><h2>Savings overview</h2></div></div><div id="savingsChart" class="chart-placeholder"></div></article>
-  <article class="panel">
-   <div class="panel-heading"><div><p class="eyebrow">YOUR MONEY PLAN</p><h2>Income allocation</h2></div></div>
-   <div class="allocation-list">
-    <div class="allocation-item"><div class="allocation-label"><span class="allocation-dot savings-dot"></span>Savings <strong id="savingsPercentLabel">70%</strong></div><div class="progress-track"><div id="savingsAllocationBar" class="progress-fill savings-fill"></div></div></div>
-    <div class="allocation-item"><div class="allocation-label"><span class="allocation-dot spending-dot"></span>Spending <strong id="spendingPercentLabel">20%</strong></div><div class="progress-track"><div id="spendingAllocationBar" class="progress-fill spending-fill"></div></div></div>
-    <div class="allocation-item"><div class="allocation-label"><span class="allocation-dot emergency-dot"></span>Emergency <strong id="emergencyPercentLabel">10%</strong></div><div class="progress-track"><div id="emergencyAllocationBar" class="progress-fill emergency-fill"></div></div></div>
-   </div>
-   <button class="text-button" data-page="settings" type="button">Customize your money plan →</button>
-  </article>
- </div>
- <article class="panel"><div class="panel-heading"><div><p class="eyebrow">LATEST ACTIVITY</p><h2>Recent transactions</h2></div><button class="text-button" data-page="transactions" type="button">View all →</button></div><div id="recentTransactions" class="transaction-list"></div></article>
-</section>
+    <main class="main-content">
+      <header class="topbar">
+        <div>
+          <div class="eyebrow" id="todayLabel">YOUR PERSONAL FINANCE SPACE</div>
+          <h1 id="welcomeTitle">Welcome back!</h1>
+        </div>
+        <div class="top-actions">
+          <span class="currency-chip" id="currencyDisplay">USD</span>
+          <button class="avatar" id="avatarButton" aria-label="Open settings">U</button>
+        </div>
+      </header>
 
-<section class="page" id="page-transactions">
- <div class="page-heading"><div><p class="eyebrow">FOLLOW YOUR MONEY</p><h1>Transactions</h1><p class="muted">Every amount recorded in one place.</p></div><button class="primary-button" id="transactionAddButton" type="button">+ Add transaction</button></div>
- <article class="panel">
-  <div class="filter-row">
-   <input id="transactionSearch" type="search" placeholder="Search transactions...">
-   <select id="transactionTypeFilter"><option value="all">All types</option><option value="income">Income</option><option value="expense">Expenses</option><option value="withdrawal">Savings withdrawals</option></select>
-   <select id="transactionCurrencyFilter"><option value="all">All currencies</option><option value="USD">USD</option><option value="LBP">LBP</option></select>
+      <!-- DASHBOARD -->
+      <section class="page active" id="page-dashboard">
+        <div class="page-heading">
+          <div>
+            <h2>Your overview</h2>
+            <p>Here's what's happening with your money.</p>
+          </div>
+          <button class="primary-button" id="addIncomeTop">＋ Add income</button>
+        </div>
+
+        <div class="stats-grid">
+          <article class="stat-card main-stat">
+            <div class="stat-top"><span>Total money</span><span class="stat-icon">◈</span></div>
+            <div class="stat-value" id="totalMoney">$0.00</div>
+            <div class="stat-foot">Your current balance</div>
+          </article>
+          <article class="stat-card">
+            <div class="stat-top"><span>Total savings</span><span class="stat-icon green">↗</span></div>
+            <div class="stat-value" id="totalSavings">$0.00</div>
+            <div class="stat-foot">Money allocated to savings</div>
+          </article>
+          <article class="stat-card">
+            <div class="stat-top"><span>Available spending</span><span class="stat-icon blue">◉</span></div>
+            <div class="stat-value" id="availableSpending">$0.00</div>
+            <div class="stat-foot">Your remaining spending balance</div>
+          </article>
+          <article class="stat-card">
+            <div class="stat-top"><span>Emergency fund</span><span class="stat-icon orange">✦</span></div>
+            <div class="stat-value" id="emergencyBalance">$0.00</div>
+            <div class="stat-foot">Your emergency allocation</div>
+          </article>
+        </div>
+
+        <div class="dashboard-grid">
+          <article class="panel">
+            <div class="panel-heading">
+              <div><h3>Income allocation</h3><p>Your current income split</p></div>
+              <span class="small-pill">CUSTOMIZABLE</span>
+            </div>
+            <div class="allocation-total" id="allocationTotal">100% allocated</div>
+            <div class="allocation-row">
+              <div class="allocation-label"><span class="legend-dot savings-dot"></span><span>Savings</span><strong id="savingsPercentLabel">70%</strong></div>
+              <div class="progress-track"><div class="progress-fill savings-fill" id="savingsAllocationBar"></div></div>
+            </div>
+            <div class="allocation-row">
+              <div class="allocation-label"><span class="legend-dot spending-dot"></span><span>Spending</span><strong id="spendingPercentLabel">20%</strong></div>
+              <div class="progress-track"><div class="progress-fill spending-fill" id="spendingAllocationBar"></div></div>
+            </div>
+            <div class="allocation-row">
+              <div class="allocation-label"><span class="legend-dot emergency-dot"></span><span>Emergency fund</span><strong id="emergencyPercentLabel">10%</strong></div>
+              <div class="progress-track"><div class="progress-fill emergency-fill" id="emergencyAllocationBar"></div></div>
+            </div>
+            <p class="muted tiny">Your current percentages apply to future income only.</p>
+            <button class="text-button" data-go="settings">Customize allocation →</button>
+          </article>
+
+          <article class="panel">
+            <div class="panel-heading">
+              <div><h3>Monthly activity</h3><p>Income and expenses this month</p></div>
+            </div>
+            <div class="monthly-numbers">
+              <div><span class="muted">Income</span><strong class="positive" id="monthIncome">$0.00</strong></div>
+              <div><span class="muted">Expenses</span><strong class="negative" id="monthExpenses">$0.00</strong></div>
+            </div>
+            <div class="chart-bars" id="monthlyChart"></div>
+            <div class="chart-legend">
+              <span><i class="legend-dot savings-dot"></i>Income</span>
+              <span><i class="legend-dot spending-dot"></i>Expenses</span>
+            </div>
+          </article>
+        </div>
+
+        <article class="panel recent-panel">
+          <div class="panel-heading">
+            <div><h3>Recent transactions</h3><p>Your latest money activity</p></div>
+            <button class="text-button" data-go="transactions">View all →</button>
+          </div>
+          <div id="recentTransactions" class="transaction-list"></div>
+        </article>
+      </section>
+
+      <!-- TRANSACTIONS -->
+      <section class="page" id="page-transactions">
+        <div class="page-heading">
+          <div><h2>Transactions</h2><p>Track money coming in and going out.</p></div>
+          <button class="primary-button" id="addTransactionButton">＋ Add transaction</button>
+        </div>
+        <article class="panel">
+          <div class="filter-row">
+            <input id="transactionSearch" type="search" placeholder="Search transactions...">
+            <select id="transactionFilter">
+              <option value="all">All transactions</option>
+              <option value="income">Income</option>
+              <option value="expense">Expenses</option>
+              <option value="withdrawal">Savings withdrawals</option>
+            </select>
+          </div>
+          <div id="allTransactions" class="transaction-list"></div>
+        </article>
+      </section>
+
+      <!-- SAVINGS -->
+      <section class="page" id="page-savings">
+        <div class="page-heading">
+          <div><h2>My Savings</h2><p>See how your savings are growing.</p></div>
+          <button class="primary-button" id="withdrawSavingsButton">Withdraw savings</button>
+        </div>
+        <div class="stats-grid two-stats">
+          <article class="stat-card main-stat">
+            <div class="stat-top"><span>Total saved</span><span class="stat-icon">◈</span></div>
+            <div class="stat-value" id="savingsPageBalance">$0.00</div>
+            <div class="stat-foot">Across your currencies</div>
+          </article>
+          <article class="stat-card">
+            <div class="stat-top"><span>Emergency fund</span><span class="stat-icon orange">✦</span></div>
+            <div class="stat-value" id="savingsEmergencyBalance">$0.00</div>
+            <div class="stat-foot">Kept separate from spending</div>
+          </article>
+        </div>
+        <article class="panel">
+          <div class="panel-heading"><div><h3>Your balances</h3><p>USD and LBP are tracked separately.</p></div></div>
+          <div class="currency-balances">
+            <div class="balance-line"><span>USD savings</span><strong id="usdSavings">$0.00</strong></div>
+            <div class="balance-line"><span>LBP savings</span><strong id="lbpSavings">0 LBP</strong></div>
+            <div class="balance-line"><span>USD spending</span><strong id="usdSpending">$0.00</strong></div>
+            <div class="balance-line"><span>LBP spending</span><strong id="lbpSpending">0 LBP</strong></div>
+            <div class="balance-line"><span>USD emergency</span><strong id="usdEmergency">$0.00</strong></div>
+            <div class="balance-line"><span>LBP emergency</span><strong id="lbpEmergency">0 LBP</strong></div>
+          </div>
+        </article>
+        <article class="panel">
+          <div class="panel-heading"><div><h3>Savings history</h3><p>Income added to savings and withdrawals.</p></div></div>
+          <div id="savingsHistory" class="transaction-list"></div>
+        </article>
+      </section>
+
+      <!-- GOALS -->
+      <section class="page" id="page-goals">
+        <div class="page-heading">
+          <div><h2>Savings Goals</h2><p>Give your savings a purpose.</p></div>
+          <button class="primary-button" id="addGoalButton">＋ Create goal</button>
+        </div>
+        <div id="goalsList" class="goals-grid"></div>
+      </section>
+
+      <!-- SUMMER JOB -->
+      <section class="page" id="page-job">
+        <div class="page-heading"><div><h2>Summer Job Mode</h2><p>Keep track of your work and salary.</p></div></div>
+        <div class="dashboard-grid">
+          <article class="panel">
+            <div class="panel-heading"><div><h3>Job details</h3><p>Set your expected work schedule.</p></div></div>
+            <form id="jobForm" class="form-stack">
+              <label>Job name<input id="jobName" placeholder="e.g. Summer job"></label>
+              <label>Pay amount<input id="jobPay" type="number" min="0" step="0.01" placeholder="0.00"></label>
+              <label>Pay frequency<select id="jobFrequency"><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select></label>
+              <label>Currency<select id="jobCurrency"><option value="USD">USD</option><option value="LBP">LBP</option></select></label>
+              <label>Hours per day<input id="jobHours" type="number" min="0" step="0.5" placeholder="8"></label>
+              <label>Working days per week<input id="jobDays" type="number" min="0" max="7" step="1" placeholder="5"></label>
+              <button class="primary-button" type="submit">Save job details</button>
+            </form>
+          </article>
+          <article class="panel job-summary">
+            <h3>Estimated monthly earnings</h3>
+            <div class="stat-value" id="jobEstimated">$0.00</div>
+            <p class="muted">Based on your pay and schedule.</p>
+            <div class="divider"></div>
+            <span class="muted">Actual salary received</span>
+            <strong class="large-number" id="jobActual">$0.00</strong>
+            <button class="secondary-button full-width" id="recordSalaryButton">＋ Record salary payment</button>
+          </article>
+        </div>
+      </section>
+
+      <!-- ASSISTANT -->
+      <section class="page" id="page-assistant">
+        <div class="page-heading"><div><h2>Money Assistant</h2><p>Simple budgeting help based on your recorded activity.</p></div></div>
+        <article class="panel assistant-panel">
+          <div class="assistant-icon">✦</div>
+          <h3>Your money helper</h3>
+          <p class="muted">Ask about your budget, spending, savings, or goals.</p>
+          <div class="suggestion-chips">
+            <button class="chip" data-question="How much have I saved?">How much have I saved?</button>
+            <button class="chip" data-question="How much did I spend this month?">My monthly spending</button>
+            <button class="chip" data-question="Give me a saving tip.">Give me a saving tip</button>
+          </div>
+          <div class="chat-box" id="chatMessages">
+            <div class="chat-message bot-message">Hi! I can help you understand your budget and savings. What would you like to know?</div>
+          </div>
+          <form id="assistantForm" class="chat-input">
+            <input id="assistantQuestion" placeholder="Ask your money question..." autocomplete="off">
+            <button class="primary-button" type="submit">Send</button>
+          </form>
+          <p class="tiny muted">This is an in-app budgeting helper, not a live AI service.</p>
+        </article>
+      </section>
+
+      <!-- SETTINGS -->
+      <section class="page" id="page-settings">
+        <div class="page-heading"><div><h2>Settings</h2><p>Personalize your MY FUTURE experience.</p></div></div>
+        <div class="settings-grid">
+          <article class="panel">
+            <h3>Profile</h3>
+            <form id="profileForm" class="form-stack">
+              <label>Your name<input id="profileName" maxlength="30" placeholder="Your name"></label>
+              <button class="primary-button" type="submit">Save name</button>
+            </form>
+          </article>
+
+          <article class="panel">
+            <h3>Currency & exchange rate</h3>
+            <form id="currencyForm" class="form-stack">
+              <label>Preferred display currency<select id="preferredCurrency"><option value="USD">USD</option><option value="LBP">LBP</option></select></label>
+              <label>1 USD equals how many LBP?<input id="exchangeRate" type="number" min="1" step="1" required></label>
+              <button class="primary-button" type="submit">Save currency settings</button>
+            </form>
+            <p class="tiny muted">The exchange rate is used for approximate combined totals. Each transaction keeps its recorded rate.</p>
+          </article>
+
+          <article class="panel">
+            <h3>Income allocation</h3>
+            <p class="tiny muted">Suggested starting point: 70% savings, 20% spending, 10% emergency. New percentages only affect future income.</p>
+            <form id="allocationForm" class="form-stack">
+              <label>Savings: <strong id="settingsSavingsValue">70%</strong><input id="settingsSavings" type="range" min="0" max="100" value="70"></label>
+              <label>Spending: <strong id="settingsSpendingValue">20%</strong><input id="settingsSpending" type="range" min="0" max="100" value="20"></label>
+              <label>Emergency: <strong id="settingsEmergencyValue">10%</strong><input id="settingsEmergency" type="range" min="0" max="100" value="10"></label>
+              <div class="allocation-total" id="settingsAllocationTotal">Total: 100%</div>
+              <button class="primary-button" type="submit">Save allocation</button>
+            </form>
+          </article>
+
+          <article class="panel">
+            <h3>Appearance</h3>
+            <div class="form-stack">
+              <label>Theme<select id="themeSelect"><option value="default">Navy & emerald</option><option value="ocean">Ocean blue</option><option value="purple">Purple</option><option value="gold">Gold</option><option value="forest">Forest</option></select></label>
+              <label>Display mode<select id="modeSelect"><option value="dark">Dark</option><option value="light">Light</option></select></label>
+              <button class="primary-button" id="saveAppearanceButton" type="button">Apply appearance</button>
+            </div>
+          </article>
+
+          <article class="panel">
+            <h3>Starting balances</h3>
+            <p class="tiny muted">Enter the money you already have. This is a starting balance, not new income.</p>
+            <form id="startingForm" class="form-stack">
+              <label>USD total<input id="startUsdTotal" type="number" min="0" step="0.01"></label>
+              <label>USD already saved<input id="startUsdSaved" type="number" min="0" step="0.01"></label>
+              <label>LBP total<input id="startLbpTotal" type="number" min="0" step="1"></label>
+              <label>LBP already saved<input id="startLbpSaved" type="number" min="0" step="1"></label>
+              <button class="primary-button" type="submit">Save starting balances</button>
+            </form>
+          </article>
+
+          <article class="panel">
+            <h3>Backup & data</h3>
+            <p class="tiny muted">Your data is stored in this browser on this device. Export a backup regularly.</p>
+            <div class="button-stack">
+              <button class="secondary-button" id="exportButton">Export backup</button>
+              <label class="secondary-button file-button">Import backup<input id="importFile" type="file" accept="application/json"></label>
+              <button class="danger-button" id="resetButton">Reset all app data</button>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <footer class="app-footer">MY FUTURE <span>·</span> Build good habits, one step at a time.</footer>
+    </main>
   </div>
-  <div id="allTransactions" class="transaction-list"></div>
- </article>
-</section>
 
-<section class="page" id="page-savings">
- <div class="page-heading"><div><p class="eyebrow">BUILD YOUR FUTURE</p><h1>My Savings</h1><p class="muted">Keep track of the money you set aside.</p></div></div>
- <div class="stats-grid">
-  <article class="stat-card balance-card"><div class="stat-top">Savings balance</div><h2 id="savingsPageBalance">$0.00</h2></article>
-  <article class="stat-card"><div class="stat-top">Emergency fund</div><h2 id="emergencyBalance">$0.00</h2></article>
- </div>
- <article class="panel"><h2>Monthly savings</h2><div id="monthlySavingsChart" class="chart-placeholder"></div></article>
- <article class="panel"><h2>Savings activity</h2><div id="savingsTransactions" class="transaction-list"></div></article>
- <article class="panel">
-  <h2>Move savings to spending</h2>
-  <form id="withdrawalForm" class="app-form">
-   <label for="withdrawalAmount">Amount</label><input id="withdrawalAmount" type="number" min="0.01" step="any" required>
-   <label for="withdrawalCurrency">Currency</label><select id="withdrawalCurrency"><option>USD</option><option>LBP</option></select>
-   <label for="withdrawalNote">Description</label><input id="withdrawalNote" maxlength="100" placeholder="Reason for withdrawal">
-   <button class="primary-button" type="submit">Record withdrawal</button>
-  </form>
- </article>
-</section>
+  <!-- TRANSACTION DIALOG -->
+  <dialog id="transactionDialog" class="app-dialog">
+    <form id="transactionForm" class="dialog-content">
+      <div class="dialog-heading">
+        <div><h3 id="transactionDialogTitle">Add transaction</h3><p class="muted tiny">Enter the details below.</p></div>
+        <button type="button" class="close-button" id="closeTransactionDialog">×</button>
+      </div>
+      <input id="editTransactionId" type="hidden">
+      <label>Transaction type
+        <select id="entryType">
+          <option value="income">Income</option>
+          <option value="expense">Expense</option>
+          <option value="withdrawal">Savings withdrawal</option>
+        </select>
+      </label>
+      <label>Amount<input id="entryAmount" type="number" min="0.01" step="0.01" required placeholder="0.00"></label>
+      <label>Currency<select id="entryCurrency"><option value="USD">USD</option><option value="LBP">LBP</option></select></label>
+      <label id="sourceLabel">Category
+        <select id="entryCategory">
+          <option value="Pocket money">Pocket money</option>
+          <option value="Family">Family</option>
+          <option value="Summer job">Summer job</option>
+          <option value="Gift">Gift</option>
+          <option value="Food">Food</option>
+          <option value="Drinks">Drinks</option>
+          <option value="Entertainment">Entertainment</option>
+          <option value="Gaming">Gaming</option>
+          <option value="Shopping">Shopping</option>
+          <option value="Transportation">Transportation</option>
+          <option value="Other">Other</option>
+        </select>
+      </label>
+      <label>Date<input id="entryDate" type="date" required></label>
+      <label>Note (optional)<input id="entryNote" maxlength="120" placeholder="Add a note..."></label>
+      <p class="tiny muted" id="allocationNotice">Income will use your current allocation settings.</p>
+      <div class="dialog-actions">
+        <button type="button" class="secondary-button" id="cancelTransaction">Cancel</button>
+        <button type="submit" class="primary-button">Save transaction</button>
+      </div>
+    </form>
+  </dialog>
 
-<section class="page" id="page-goals">
- <div class="page-heading"><div><p class="eyebrow">DREAM IT. PLAN IT.</p><h1>Savings Goals</h1><p class="muted">Give your savings a purpose.</p></div><button class="primary-button" id="addGoalButton" type="button">+ Create goal</button></div>
- <article class="panel"><h2>My goals</h2><div id="goalsList" class="goals-grid"></div></article>
- <article class="panel" id="goalFormPanel" hidden>
-  <h2>Create a savings goal</h2>
-  <form id="goalForm" class="app-form">
-   <label for="goalName">Goal name</label><input id="goalName" maxlength="60" required placeholder="Example: New phone">
-   <label for="goalTarget">Target amount</label><input id="goalTarget" type="number" min="0.01" step="any" required>
-   <label for="goalCurrency">Currency</label><select id="goalCurrency"><option>USD</option><option>LBP</option></select>
-   <label for="goalDate">Target date</label><input id="goalDate" type="date">
-   <div class="form-actions"><button class="primary-button" type="submit">Save goal</button><button class="secondary-button" id="cancelGoalButton" type="button">Cancel</button></div>
-  </form>
- </article>
-</section>
+  <!-- GOAL DIALOG -->
+  <dialog id="goalDialog" class="app-dialog">
+    <form id="goalForm" class="dialog-content">
+      <div class="dialog-heading">
+        <div><h3>Create savings goal</h3><p class="muted tiny">Choose something you're saving for.</p></div>
+        <button type="button" class="close-button" id="closeGoalDialog">×</button>
+      </div>
 
-<section class="page" id="page-job">
- <div class="page-heading"><div><p class="eyebrow">YOUR WORK. YOUR EARNINGS.</p><h1>Summer Job Mode</h1><p class="muted">Plan your earnings and track your payments.</p></div></div>
- <article class="panel"><h2>My job details</h2>
-  <form id="jobForm" class="app-form">
-   <div class="form-grid">
-    <div><label for="jobName">Job name</label><input id="jobName" placeholder="Summer job"></div>
-    <div><label for="jobCurrency">Currency</label><select id="jobCurrency"><option>USD</option><option>LBP</option></select></div>
-    <div><label for="jobPay">Expected pay</label><input id="jobPay" type="number" min="0" step="any"></div>
-    <div><label for="jobFrequency">Payment frequency</label><select id="jobFrequency"><option value="daily">Daily</option><option value="weekly" selected>Weekly</option><option value="monthly">Monthly</option></select></div>
-    <div><label for="jobHours">Hours per day</label><input id="jobHours" type="number" min="0" max="24"></div>
-    <div><label for="jobDays">Working days per week</label><input id="jobDays" type="number" min="0" max="7"></div>
-   </div>
-   <button class="primary-button" type="submit">Save job settings</button>
-  </form>
- </article>
- <div class="stats-grid">
-  <article class="stat-card"><span>Estimated weekly earnings</span><h2 id="jobEstimated">$0.00</h2></article>
-  <article class="stat-card balance-card"><span>Actual payments</span><h2 id="jobActual">$0.00</h2></article>
- </div>
- <article class="panel"><div class="panel-heading"><h2>Salary records</h2><button class="secondary-button" id="recordSalaryButton" type="button">+ Record payment</button></div><div id="salaryHistory" class="transaction-list"></div></article>
-</section>
+      <label>Goal name
+        <input id="goalName" maxlength="45" required placeholder="e.g. New headphones">
+      </label>
 
-<section class="page" id="page-assistant">
- <div class="page-heading"><div><p class="eyebrow">YOUR PERSONAL MONEY HELPER</p><h1>Money Assistant</h1><p class="muted">Understand your spending and make a plan.</p></div><span class="assistant-star">✦</span></div>
- <article class="panel assistant-panel">
-  <div class="assistant-welcome"><div class="assistant-avatar">✦</div><div><h2>MY FUTURE Assistant</h2><p class="muted">Your budgeting helper.</p></div></div>
-  <div class="assistant-disclaimer">This is a basic budgeting helper using your recorded information. It is not a bank or financial advisor.</div>
-  <div id="assistantMessages" class="assistant-messages" aria-live="polite"><div class="message assistant-message"><strong>Hello!</strong><p>Ask me about your savings, income or expenses.</p></div></div>
-  <div class="suggested-questions">
-   <button class="suggestion-button" type="button" data-question="How much have I saved?">How much have I saved?</button>
-   <button class="suggestion-button" type="button" data-question="Where is my money going?">Where is my money going?</button>
-   <button class="suggestion-button" type="button" data-question="Help me make a savings plan.">Help me make a savings plan.</button>
-  </div>
-  <form id="assistantForm" class="assistant-input-row"><input id="assistantInput" maxlength="300" placeholder="Ask about your money..." required><button class="primary-button" type="submit">➤</button></form>
-  <p class="small-note">This first version uses simple rules, not a connected AI service.</p>
- </article>
-</section>
+      <label>Target amount
+        <input id="goalTarget" type="number" min="0.01" step="0.01" required>
+      </label>
 
-<section class="page" id="page-settings">
- <div class="page-heading"><div><p class="eyebrow">MAKE IT YOURS</p><h1>Settings</h1><p class="muted">Personalize your money manager.</p></div></div>
- <article class="panel"><div class="panel-heading"><h2>Personal profile</h2></div>
-  <form id="profileForm" class="app-form"><label for="displayName">Your display name</label><input id="displayName" maxlength="30" placeholder="Enter your name" required><button class="primary-button" type="submit">Save profile</button></form>
- </article>
- <article class="panel"><h2>Appearance & themes</h2>
-  <div class="app-form">
-   <label for="themeMode">Appearance mode</label><select id="themeMode"><option value="dark">Dark mode</option><option value="light">Light mode</option></select>
-   <label for="themeChoice">Choose a theme</label><select id="themeChoice"><option value="default">Emerald</option><option value="ocean">Ocean</option><option value="purple">Purple</option><option value="gold">Gold</option><option value="forest">Forest</option></select>
-   <label for="customAccent">Custom accent color</label><input id="customAccent" type="color" value="#20d6a0">
-   <button id="saveAppearance" class="primary-button" type="button">Save appearance</button>
-  </div>
- </article>
- <article class="panel"><h2>Income allocation</h2><p class="muted">Suggested starting plan: 70% savings, 20% spending and 10% emergency fund. You can customize it. Changes apply to future income only.</p>
-  <div class="app-form">
-   <label for="savingsPercent">Savings percentage</label><input id="savingsPercent" type="number" min="0" max="100" value="70">
-   <label for="spendingPercent">Spending percentage</label><input id="spendingPercent" type="number" min="0" max="100" value="20">
-   <label for="emergencyPercent">Emergency percentage</label><input id="emergencyPercent" type="number" min="0" max="100" value="10">
-   <p id="allocationTotal" class="allocation-total">Total: 100%</p><button id="saveAllocation" class="primary-button" type="button">Save allocation</button>
-  </div>
- </article>
- <article class="panel"><h2>Currency settings</h2>
-  <div class="app-form">
-   <label for="preferredCurrency">Preferred display currency</label><select id="preferredCurrency"><option>USD</option><option>LBP</option></select>
-   <label for="exchangeRate">LBP per 1 USD (manual rate)</label><input id="exchangeRate" type="number" min="1" step="any" placeholder="Enter current rate">
-   <button id="saveCurrency" class="primary-button" type="button">Save currency settings</button>
-  </div>
- </article>
- <article class="panel"><h2>Starting balances</h2><p class="muted">Only use this when setting up your records for the first time.</p>
-  <form id="startingForm" class="app-form">
-   <label for="startingCurrency">Currency</label><select id="startingCurrency"><option>USD</option><option>LBP</option></select>
-   <label for="startingTotal">Total money you already have</label><input id="startingTotal" type="number" min="0" step="any" required>
-   <label for="startingSaved">Amount already saved</label><input id="startingSaved" type="number" min="0" step="any" required>
-   <button class="primary-button" type="submit">Save starting balances</button>
-  </form>
- </article>
- <article class="panel"><h2>Backup & restore</h2><p class="muted">Download a backup so you can keep your records safe.</p>
-  <div class="form-actions">
-   <button id="exportData" class="primary-button" type="button">Download backup</button>
-   <button id="importButton" class="secondary-button" type="button">Restore backup</button>
-   <input id="importFile" type="file" accept="application/json" hidden>
-  </div>
- </article>
- <article class="panel danger-panel"><h2>Reset app data</h2><p class="muted">This permanently clears the records saved in this browser. Download a backup first if you need one.</p><button id="resetData" class="danger-button" type="button">Reset MY FUTURE</button></article>
-</section>
+      <label>Currency
+        <select id="goalCurrency">
+          <option value="USD">USD</option>
+          <option value="LBP">LBP</option>
+        </select>
+      </label>
 
-<footer class="app-footer"><p>MY <span>FUTURE</span></p><small>Your money. Your future.</small></footer>
-</main>
-</div>
-</div>
+      <label>Already saved
+        <input id="goalSaved" type="number" min="0" step="0.01" value="0">
+      </label>
 
-<dialog id="transactionDialog">
- <form id="transactionForm" class="dialog-form">
-  <h2 id="transactionDialogTitle">Add transaction</h2>
-  <label for="entryType">Type</label><select id="entryType"><option value="income">Income</option><option value="expense">Expense</option></select>
-  <label for="entryAmount">Amount</label><input id="entryAmount" type="number" min="0.01" step="any" required>
-  <label for="entryCurrency">Currency</label><select id="entryCurrency"><option>USD</option><option>LBP</option></select>
-  <label for="entryCategory">Category / source</label>
-  <select id="entryCategory">
-   <option value="Pocket money">Pocket money</option><option value="Family">Family</option><option value="Summer job">Summer job</option><option value="Gift">Gift</option><option value="Other income">Other income</option><option value="Food">Food</option><option value="Drinks">Drinks</option><option value="Entertainment">Entertainment</option><option value="Gaming">Gaming</option><option value="Shopping">Shopping</option><option value="Transportation">Transportation</option><option value="Other expense">Other expense</option>
-  </select>
-  <label for="entryDate">Date</label><input id="entryDate" type="date" required>
-  <label for="entryNote">Description (optional)</label><input id="entryNote" maxlength="100">
-  <div class="dialog-actions"><button class="primary-button" type="submit">Save transaction</button><button id="cancelTransaction" class="secondary-button" type="button">Cancel</button></div>
- </form>
-</dialog>
+      <div class="dialog-actions">
+        <button type="button" class="secondary-button" id="cancelGoal">Cancel</button>
+        <button type="submit" class="primary-button">Create goal</button>
+      </div>
+    </form>
+  </dialog>
 
-<div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div class="toast" id="toast" role="status"></div>
 
-<script>
-(() => {
-"use strict";
-
-const KEY = "myFutureDataV1";
-const $ = id => document.getElementById(id);
-const today = () => new Date().toISOString().slice(0,10);
-const uid = () => (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2);
-
-const fresh = () => ({
- transactions:[], goals:[], profile:{name:""},
- allocation:{savings:70,spending:20,emergency:10},
- currency:"USD",rate:90000,theme:"default",mode:"dark",accent:"",
- starting:{USD:{total:0,saved:0},LBP:{total:0,saved:0}
+  <script src="./app.js" defer></script>
+</body>
+</html>
